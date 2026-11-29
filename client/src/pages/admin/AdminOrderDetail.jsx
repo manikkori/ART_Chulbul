@@ -2,27 +2,19 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
-  Camera,
-  Maximize2,
   Download,
   Send,
   Truck,
   Paintbrush,
-  CheckCircle2,
-  XCircle,
-  FileText,
-  DollarSign,
-  AlertTriangle,
-  X
+  X,
 } from 'lucide-react';
 import { useSettings } from '../../context/SettingsContext';
 import { formatPrice, formatDate, getStatusBadgeStyle } from '../../utils/formatters';
 import Button from '../../components/common/Button';
-import Badge from '../../components/common/Badge';
 import Input from '../../components/common/Input';
 import Modal from '../../components/common/Modal';
 import StatusTimeline from '../../components/common/StatusTimeline';
-import Skeleton from '../../components/common/Skeleton';
+import { Skeleton } from '../../components/common/Skeleton';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
 
@@ -34,47 +26,39 @@ export const AdminOrderDetail = () => {
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Quote Modal state
   const [quoteModalOpen, setQuoteModalOpen] = useState(false);
   const [quoteAmount, setQuoteAmount] = useState('');
   const [quoteDays, setQuoteDays] = useState(7);
   const [quoteNote, setQuoteNote] = useState('');
   const [submittingQuote, setSubmittingQuote] = useState(false);
 
-  // Status Change state
   const [selectedStatus, setSelectedStatus] = useState('');
   const [statusNote, setStatusNote] = useState('');
   const [updatingStatus, setUpdatingStatus] = useState(false);
 
-  // Reject Modal state
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [submittingReject, setSubmittingReject] = useState(false);
 
-  // Progress Update Modal state
   const [progressModalOpen, setProgressModalOpen] = useState(false);
   const [progressCaption, setProgressCaption] = useState('');
   const [progressFile, setProgressFile] = useState(null);
   const [uploadingProgress, setUploadingProgress] = useState(false);
 
-  // Shipping Modal state
   const [shippingModalOpen, setShippingModalOpen] = useState(false);
   const [courierName, setCourierName] = useState('BlueDart Express');
   const [trackingNumber, setTrackingNumber] = useState('');
   const [trackingUrl, setTrackingUrl] = useState('');
   const [updatingShipping, setUpdatingShipping] = useState(false);
 
-  // Internal Admin Notes state
   const [adminNotes, setAdminNotes] = useState('');
   const [savingNotes, setSavingNotes] = useState(false);
 
-  // Chat states
   const [messages, setMessages] = useState([]);
   const [chatText, setChatText] = useState('');
   const [chatSending, setChatSending] = useState(false);
   const chatBottomRef = useRef(null);
 
-  // Lightbox
   const [activeLightboxImg, setActiveLightboxImg] = useState(null);
 
   const fetchOrder = async () => {
@@ -103,10 +87,10 @@ export const AdminOrderDetail = () => {
     try {
       const res = await api.get(`/messages/${id}`);
       if (res.data?.success) {
-        setMessages(res.data.data);
+        setMessages(res.data.data || []);
       }
     } catch (err) {
-      // Quiet fail if polling
+      // Quiet fail during poll
     }
   };
 
@@ -121,7 +105,6 @@ export const AdminOrderDetail = () => {
     chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
 
-  // Actions
   const handleSendQuote = async (e) => {
     e.preventDefault();
     if (!quoteAmount || Number(quoteAmount) <= 0) {
@@ -133,10 +116,10 @@ export const AdminOrderDetail = () => {
       const res = await api.post(`/admin/orders/${id}/quote`, {
         amount: quoteAmount,
         estimatedDays: quoteDays,
-        note: quoteNote
+        note: quoteNote,
       });
       if (res.data?.success) {
-        toast.success('Quote sent to customer successfully!');
+        toast.success('Quote dispatched to collector!');
         setQuoteModalOpen(false);
         fetchOrder();
       }
@@ -153,7 +136,7 @@ export const AdminOrderDetail = () => {
     try {
       const res = await api.put(`/admin/orders/${id}/status`, {
         status: selectedStatus,
-        note: statusNote
+        note: statusNote,
       });
       if (res.data?.success) {
         toast.success(`Status updated to ${selectedStatus}`);
@@ -175,7 +158,7 @@ export const AdminOrderDetail = () => {
     setSubmittingReject(true);
     try {
       const res = await api.post(`/admin/orders/${id}/reject`, {
-        reason: rejectReason
+        reason: rejectReason,
       });
       if (res.data?.success) {
         toast.success('Order marked as rejected.');
@@ -202,17 +185,17 @@ export const AdminOrderDetail = () => {
       formData.append('caption', progressCaption);
 
       const res = await api.post(`/admin/orders/${id}/progress`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
+        headers: { 'Content-Type': 'multipart/form-data' },
       });
       if (res.data?.success) {
-        toast.success('Progress photo uploaded and shared with customer!');
+        toast.success('Progress photo shared with collector!');
         setProgressModalOpen(false);
         setProgressFile(null);
         setProgressCaption('');
         fetchOrder();
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to upload progress photo');
+      toast.error(err.response?.data?.message || 'Failed to upload photo');
     } finally {
       setUploadingProgress(false);
     }
@@ -229,10 +212,10 @@ export const AdminOrderDetail = () => {
       const res = await api.put(`/admin/orders/${id}/shipping`, {
         courier: courierName,
         trackingNumber,
-        trackingUrl
+        trackingUrl,
       });
       if (res.data?.success) {
-        toast.success('Order marked as Shipped and courier details dispatched!');
+        toast.success('Order marked as Shipped!');
         setShippingModalOpen(false);
         fetchOrder();
       }
@@ -275,11 +258,11 @@ export const AdminOrderDetail = () => {
   if (loading) {
     return (
       <div className="space-y-6">
-        <div className="h-6 w-32 bg-cream-300 animate-pulse rounded-full" />
-        <Skeleton className="h-44" />
+        <div className="h-6 w-32 scribble-shimmer rounded-full" />
+        <Skeleton className="h-44 rounded-[24px]" />
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <Skeleton className="h-96" />
-          <Skeleton className="h-96" />
+          <Skeleton className="h-96 rounded-[24px]" />
+          <Skeleton className="h-96 rounded-[24px]" />
         </div>
       </div>
     );
@@ -287,39 +270,36 @@ export const AdminOrderDetail = () => {
 
   if (!order) {
     return (
-      <div className="space-y-6 text-center py-16 bg-white rounded-3xl p-8 border border-cream-200">
-        <h2 className="font-display text-2xl font-bold text-[#3d2c33]">Order Not Found</h2>
-        <p className="font-sans text-xs text-[#6e5a60]">This order could not be loaded or may have been deleted.</p>
+      <div className="rounded-[24px] bg-white border border-[#eae9ee] p-10 text-center space-y-4">
+        <h2 className="editorial-serif text-3xl text-[#111827]">Order Not Found</h2>
+        <p className="text-[13px] text-[#6e6e73]">
+          This commission request could not be loaded or may have been removed.
+        </p>
         <Button variant="primary" onClick={() => navigate('/admin/orders')}>
           Back to Orders
         </Button>
       </div>
     );
   }
+
   const badgeStyle = getStatusBadgeStyle(order.status);
 
   return (
-    <div className="space-y-8 pb-16">
-      {/* Top Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-cream-200 pb-4">
+    <div className="space-y-6 pb-12">
+      {/* Top Control Bar */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <Link
           to="/admin/orders"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-charcoal-600 hover:text-terracotta-600"
+          className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-white border border-[#e2e2e7] text-[12px] font-semibold text-[#111827] hover:border-[#111827] transition-colors w-fit"
         >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Orders
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to Orders</span>
         </Link>
 
-        {/* Quick Action Buttons */}
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setQuoteModalOpen(true)}
-          >
+          <Button variant="pink" size="sm" onClick={() => setQuoteModalOpen(true)}>
             {order.quote?.amount ? 'Update Quote' : 'Send Quote'}
           </Button>
-
           <Button
             variant="outline"
             size="sm"
@@ -328,65 +308,68 @@ export const AdminOrderDetail = () => {
           >
             Upload Progress Photo
           </Button>
-
           <Button
             variant="secondary"
             size="sm"
             icon={Truck}
             onClick={() => setShippingModalOpen(true)}
           >
-            Add Courier / Ship
+            Add Tracking
           </Button>
-
           {['Pending Review', 'Quoted'].includes(order.status) && (
             <Button
               variant="ghost"
               size="sm"
-              className="text-rose-600 hover:bg-rose-50"
+              className="text-[#ef4444] hover:bg-[#fff1f2]"
               onClick={() => setRejectModalOpen(true)}
             >
-              Reject Order
+              Reject
             </Button>
           )}
         </div>
       </div>
 
-      {/* Main Order Info Card */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-cream-200 shadow-card flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="space-y-2">
-          <div className="flex items-center gap-3">
-            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-charcoal-900">
+      {/* Header Card */}
+      <div className="rounded-[24px] bg-white border border-[#eae9ee] p-6 sm:p-8 shadow-[0_6px_24px_rgba(0,0,0,0.03)] flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="editorial-serif text-3xl sm:text-4xl text-[#111827] font-normal">
               {order.orderNumber}
             </h1>
             <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${badgeStyle.bg}`}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-semibold border ${badgeStyle.bg}`}
             >
               <span className={`w-2 h-2 rounded-full ${badgeStyle.dot}`} />
               {badgeStyle.label}
             </span>
           </div>
-          <p className="text-xs text-charcoal-500">
-            Placed {formatDate(order.createdAt, true)} • Medium: {order.medium} • Size: {order.size}
+          <p className="text-[12px] text-[#6e6e73]">
+            Placed {formatDate(order.createdAt, true)} • {order.medium} • {order.size}
           </p>
         </div>
 
-        {/* Status Transition Control */}
-        <div className="flex items-center gap-2 bg-cream-100 p-2 rounded-2xl border border-cream-200">
+        <div className="flex items-center gap-2 bg-[#f2f1f6] p-1.5 rounded-full">
           <select
             value={selectedStatus}
             onChange={(e) => setSelectedStatus(e.target.value)}
-            className="bg-white border border-cream-300 rounded-xl px-3 py-1.5 text-xs font-semibold text-charcoal-800"
+            className="bg-white rounded-full px-3.5 py-2 text-[12px] font-semibold text-[#111827] focus:outline-none"
           >
-            <option value="Pending Review">Pending Review</option>
-            <option value="Quoted">Quoted</option>
-            <option value="Accepted">Accepted</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Completed">Completed</option>
-            <option value="Shipped">Shipped</option>
-            <option value="Delivered">Delivered</option>
-            <option value="Declined">Declined</option>
-            <option value="Rejected">Rejected</option>
-            <option value="Cancelled">Cancelled</option>
+            {[
+              'Pending Review',
+              'Quoted',
+              'Accepted',
+              'In Progress',
+              'Completed',
+              'Shipped',
+              'Delivered',
+              'Declined',
+              'Rejected',
+              'Cancelled',
+            ].map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
           </select>
           <Button
             variant="primary"
@@ -401,30 +384,23 @@ export const AdminOrderDetail = () => {
       </div>
 
       {/* Visual Timeline */}
-      <div className="bg-white rounded-3xl p-6 border border-cream-200 shadow-card space-y-4">
-        <h3 className="font-serif text-base font-bold text-charcoal-900">
-          Order Lifecycle Timeline
-        </h3>
-        <StatusTimeline
-          currentStatus={order.status}
-          statusHistory={order.statusHistory}
-        />
+      <div className="rounded-[24px] bg-white border border-[#eae9ee] p-6 shadow-[0_6px_24px_rgba(0,0,0,0.03)] space-y-4">
+        <h3 className="text-[16px] font-bold text-[#111827]">Order Lifecycle</h3>
+        <StatusTimeline currentStatus={order.status} statusHistory={order.statusHistory} />
       </div>
 
-      {/* Two Column Grid: References & Details (Left) vs Chat & Notes (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Left Column */}
+      {/* Details vs Chat */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-6 space-y-6">
-          {/* Reference Photos */}
-          <div className="bg-white rounded-3xl p-6 border border-cream-200 shadow-card space-y-4">
-            <h3 className="font-serif text-lg font-bold text-charcoal-900">
+          <div className="rounded-[24px] bg-white border border-[#eae9ee] p-6 shadow-[0_6px_24px_rgba(0,0,0,0.03)] space-y-4">
+            <h3 className="text-[16px] font-bold text-[#111827]">
               Customer Reference Photos ({order.referenceImages?.length || 0})
             </h3>
             <div className="grid grid-cols-2 gap-3">
               {order.referenceImages?.map((img, idx) => (
                 <div
                   key={idx}
-                  className="aspect-square rounded-2xl overflow-hidden bg-cream-200 border border-cream-200 relative group cursor-zoom-in"
+                  className="aspect-square rounded-[16px] overflow-hidden bg-[#f8f7fb] border border-[#eae9ee] relative group cursor-zoom-in"
                   onClick={() => setActiveLightboxImg(img.url)}
                 >
                   <img
@@ -438,7 +414,7 @@ export const AdminOrderDetail = () => {
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
                     download
-                    className="absolute bottom-2 right-2 p-1.5 rounded-full bg-charcoal-900/70 text-white hover:bg-terracotta-500 transition-colors"
+                    className="absolute bottom-2.5 right-2.5 w-8 h-8 rounded-full bg-black/70 text-white hover:bg-[#ff0457] transition-colors flex items-center justify-center"
                     title="Open original"
                   >
                     <Download className="w-3.5 h-3.5" />
@@ -448,98 +424,87 @@ export const AdminOrderDetail = () => {
             </div>
           </div>
 
-          {/* Customer & Address Details */}
-          <div className="bg-white rounded-3xl p-6 border border-cream-200 shadow-card space-y-4 text-xs">
-            <h3 className="font-serif text-base font-bold text-charcoal-900 border-b border-cream-100 pb-2">
-              Customer & Delivery Address
+          <div className="rounded-[24px] bg-white border border-[#eae9ee] p-6 shadow-[0_6px_24px_rgba(0,0,0,0.03)] space-y-3 text-[13px]">
+            <h3 className="text-[16px] font-bold text-[#111827] border-b border-[#f2f1f6] pb-2">
+              Collector &amp; Delivery Address
             </h3>
-            <div className="space-y-2">
-              <p>
-                <span className="text-charcoal-400 font-semibold uppercase">Customer Name:</span>{' '}
-                <strong className="text-charcoal-900">{order.customer?.name}</strong>
-              </p>
-              <p>
-                <span className="text-charcoal-400 font-semibold uppercase">Email:</span>{' '}
-                <span className="text-charcoal-800">{order.customer?.email}</span>
-              </p>
-              <p>
-                <span className="text-charcoal-400 font-semibold uppercase">Phone:</span>{' '}
-                <span className="text-charcoal-800">{order.addressSnapshot?.phone || '-'}</span>
-              </p>
-              <p className="pt-2 border-t border-cream-100">
-                <span className="text-charcoal-400 font-semibold uppercase block">Shipping Address:</span>
-                <span className="text-charcoal-800 leading-relaxed block mt-0.5">
-                  {order.addressSnapshot?.recipientName}, {order.addressSnapshot?.street}, {order.addressSnapshot?.city}, {order.addressSnapshot?.state} - {order.addressSnapshot?.postalCode}
-                </span>
+            <p>
+              <span className="text-[#8e8e93] font-medium">Name:</span>{' '}
+              <strong className="text-[#111827]">{order.customer?.name}</strong>
+            </p>
+            <p>
+              <span className="text-[#8e8e93] font-medium">Email:</span>{' '}
+              <span className="text-[#111827]">{order.customer?.email}</span>
+            </p>
+            <p>
+              <span className="text-[#8e8e93] font-medium">Phone:</span>{' '}
+              <span className="text-[#111827]">{order.addressSnapshot?.phone || '-'}</span>
+            </p>
+            <div className="pt-2 border-t border-[#f2f1f6]">
+              <span className="text-[#8e8e93] text-[11px] font-bold uppercase block">Shipping Address</span>
+              <p className="text-[#3c3c43] mt-0.5 leading-relaxed">
+                {order.addressSnapshot?.recipientName}, {order.addressSnapshot?.street}, {order.addressSnapshot?.city}, {order.addressSnapshot?.state} - {order.addressSnapshot?.postalCode}
               </p>
             </div>
           </div>
 
-          {/* Customer Requirements */}
-          <div className="bg-white rounded-3xl p-6 border border-cream-200 shadow-card space-y-3 text-xs">
-            <h3 className="font-serif text-base font-bold text-charcoal-900 border-b border-cream-100 pb-2">
+          <div className="rounded-[24px] bg-white border border-[#eae9ee] p-6 shadow-[0_6px_24px_rgba(0,0,0,0.03)] space-y-3 text-[13px]">
+            <h3 className="text-[16px] font-bold text-[#111827] border-b border-[#f2f1f6] pb-2">
               Commission Instructions
             </h3>
-            <div>
-              <span className="text-charcoal-400 font-semibold uppercase block">Description:</span>
-              <p className="text-charcoal-800 mt-1 whitespace-pre-line leading-relaxed">
-                {order.description}
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-cream-100">
+            <p className="text-[#3c3c43] whitespace-pre-line leading-relaxed">{order.description}</p>
+            <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#f2f1f6]">
               <p>
-                <span className="text-charcoal-400 font-semibold uppercase">Subjects:</span>{' '}
+                <span className="text-[#8e8e93] font-medium">Subjects:</span>{' '}
                 <strong>{order.preferences?.subjectsCount}</strong>
               </p>
               <p>
-                <span className="text-charcoal-400 font-semibold uppercase">Background:</span>{' '}
+                <span className="text-[#8e8e93] font-medium">Background:</span>{' '}
                 <strong>{order.preferences?.background}</strong>
               </p>
             </div>
             {order.preferences?.specialInstructions && (
-              <div className="pt-2 border-t border-cream-100">
-                <span className="text-charcoal-400 font-semibold uppercase block">Special Notes:</span>
-                <p className="text-charcoal-800 mt-0.5">{order.preferences.specialInstructions}</p>
+              <div className="pt-2 border-t border-[#f2f1f6]">
+                <span className="text-[#8e8e93] text-[11px] font-bold uppercase block">Special Notes</span>
+                <p className="text-[#3c3c43] mt-0.5">{order.preferences.specialInstructions}</p>
               </div>
             )}
           </div>
         </div>
 
-        {/* Right Column: Order Chat & Internal Admin Notes */}
         <div className="lg:col-span-6 space-y-6">
-          {/* Order Chat */}
-          <div className="bg-white rounded-3xl border border-cream-200 shadow-card overflow-hidden flex flex-col h-[520px]">
-            <div className="p-4 border-b border-cream-200 bg-cream-100/60 flex items-center justify-between">
-              <h3 className="font-serif text-sm font-bold text-charcoal-900">
+          {/* Direct Chat */}
+          <div className="rounded-[24px] bg-white border border-[#eae9ee] shadow-[0_6px_24px_rgba(0,0,0,0.03)] overflow-hidden flex flex-col h-[520px]">
+            <div className="p-4 sm:p-5 border-b border-[#f2f1f6] bg-[#f8f7fb] flex items-center justify-between">
+              <h3 className="text-[15px] font-bold text-[#111827]">
                 Order Chat with {order.customer?.name || order.addressSnapshot?.recipientName || 'Customer'}
               </h3>
-              <span className="text-[10px] text-charcoal-400">Live thread</span>
+              <span className="px-2.5 py-0.5 rounded-full bg-[#ffe5ee] text-[#ff0155] text-[10px] font-bold">
+                Live
+              </span>
             </div>
 
-            <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-cream-50/40">
+            <div className="flex-1 p-4 overflow-y-auto space-y-3 bg-[#f8f7fb]/40">
               {messages.length === 0 ? (
-                <div className="text-center py-16 text-xs text-charcoal-400">
-                  No chat messages yet.
+                <div className="text-center py-16 text-[13px] text-[#8e8e93]">
+                  No messages yet.
                 </div>
               ) : (
                 messages.map((msg) => {
                   const isArtist = msg.sender?.role === 'admin';
-                  const senderName = isArtist ? 'You (Artist)' : (msg.sender?.name || order.customer?.name || order.addressSnapshot?.recipientName || 'Customer');
+                  const senderName = isArtist
+                    ? 'You (Artist)'
+                    : msg.sender?.name || order.customer?.name || 'Customer';
                   return (
-                    <div
-                      key={msg._id}
-                      className={`flex flex-col ${isArtist ? 'items-end' : 'items-start'}`}
-                    >
-                      <div className="flex items-center gap-1.5 text-[10px] text-charcoal-400 mb-1 px-1">
-                        <span>{senderName}</span>
-                        <span>•</span>
-                        <span>{formatDate(msg.createdAt, true)}</span>
-                      </div>
+                    <div key={msg._id} className={`flex flex-col ${isArtist ? 'items-end' : 'items-start'}`}>
+                      <span className="text-[10px] text-[#8e8e93] mb-1 px-1">
+                        {senderName} • {formatDate(msg.createdAt, true)}
+                      </span>
                       <div
-                        className={`max-w-[85%] rounded-2xl p-3 text-xs leading-relaxed ${
+                        className={`max-w-[85%] rounded-[18px] px-4 py-2.5 text-[13px] leading-relaxed ${
                           isArtist
-                            ? 'bg-terracotta-500 text-white rounded-tr-none'
-                            : 'bg-white text-charcoal-900 border border-cream-200 rounded-tl-none shadow-sm'
+                            ? 'bg-[#ff0457] text-white rounded-tr-sm'
+                            : 'bg-white text-[#111827] border border-[#eae9ee] rounded-tl-sm shadow-xs'
                         }`}
                       >
                         <p className="whitespace-pre-line">{msg.text}</p>
@@ -553,33 +518,26 @@ export const AdminOrderDetail = () => {
 
             <form
               onSubmit={handleSendMessage}
-              className="p-3 border-t border-cream-200 bg-white flex items-center gap-2"
+              className="p-3 sm:p-4 border-t border-[#f2f1f6] bg-white flex items-center gap-2"
             >
               <input
                 type="text"
                 placeholder="Reply to customer..."
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
-                className="flex-1 bg-cream-100 border border-cream-300 rounded-full px-4 py-2 text-xs text-charcoal-900"
+                className="flex-1 bg-[#f2f1f6] rounded-full px-4 py-2.5 text-[13px] text-[#111827] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#ff0457]/30"
               />
-              <Button type="submit" variant="primary" size="sm" loading={chatSending}>
+              <Button type="submit" variant="pink" size="sm" loading={chatSending} icon={Send}>
                 Send
               </Button>
             </form>
           </div>
 
-          {/* Internal Admin Notes */}
-          <div className="bg-white rounded-3xl p-6 border border-cream-200 shadow-card space-y-3">
+          {/* Internal Private Notes */}
+          <div className="rounded-[24px] bg-white border border-[#eae9ee] p-6 shadow-[0_6px_24px_rgba(0,0,0,0.03)] space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="font-serif text-sm font-bold text-charcoal-900">
-                Internal Studio Notes (Private)
-              </h3>
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={savingNotes}
-                onClick={handleSaveAdminNotes}
-              >
+              <h3 className="text-[15px] font-bold text-[#111827]">Internal Studio Notes (Private)</h3>
+              <Button variant="secondary" size="sm" loading={savingNotes} onClick={handleSaveAdminNotes}>
                 Save Notes
               </Button>
             </div>
@@ -587,8 +545,8 @@ export const AdminOrderDetail = () => {
               rows={3}
               value={adminNotes}
               onChange={(e) => setAdminNotes(e.target.value)}
-              placeholder="Private notes (materials needed, pigment mix formulas, courier notes)..."
-              className="w-full p-3 rounded-2xl bg-cream-50 border border-cream-300 text-xs text-charcoal-900"
+              placeholder="Private studio formulas, pigment notes, or courier instructions..."
+              className="w-full p-3.5 rounded-[16px] bg-[#f8f7fb] border border-[#e2e2e7] text-[13px] text-[#111827] focus:border-[#ff0457] focus:outline-none"
             />
           </div>
         </div>
@@ -596,17 +554,22 @@ export const AdminOrderDetail = () => {
 
       {/* Lightbox */}
       {activeLightboxImg && (
-        <div className="fixed inset-0 z-50 bg-charcoal-900/90 backdrop-blur-md flex items-center justify-center p-4">
+        <div
+          className="fixed inset-0 z-[150] bg-black/85 backdrop-blur-md flex items-center justify-center p-4"
+          onClick={() => setActiveLightboxImg(null)}
+        >
           <button
+            type="button"
             onClick={() => setActiveLightboxImg(null)}
-            className="absolute top-6 right-6 p-2 rounded-full bg-white/20 text-white"
+            className="absolute top-6 right-6 p-2 rounded-full bg-white/15 text-white"
           >
             <X className="w-6 h-6" />
           </button>
           <img
             src={activeLightboxImg}
             alt="Reference preview"
-            className="max-w-full max-h-[85vh] object-contain rounded-2xl"
+            className="max-w-full max-h-[85vh] object-contain rounded-[18px]"
+            onClick={(e) => e.stopPropagation()}
           />
         </div>
       )}
@@ -616,18 +579,17 @@ export const AdminOrderDetail = () => {
         isOpen={quoteModalOpen}
         onClose={() => setQuoteModalOpen(false)}
         title="Send / Update Quote"
-        subtitle={`Set price in INR and estimated delivery timeline for order ${order.orderNumber}`}
+        subtitle={`Set price in INR & timeline for ${order.orderNumber}`}
       >
         <form onSubmit={handleSendQuote} className="space-y-4">
           <Input
-            label="Quote Amount in INR (₹)"
+            label="Quote Amount (INR ₹)"
             type="number"
             placeholder="e.g. 3499"
             value={quoteAmount}
             onChange={(e) => setQuoteAmount(e.target.value)}
             required
           />
-
           <Input
             label="Estimated Handcrafting Days"
             type="number"
@@ -636,25 +598,23 @@ export const AdminOrderDetail = () => {
             onChange={(e) => setQuoteDays(e.target.value)}
             required
           />
-
           <div>
-            <label className="block text-xs font-semibold uppercase text-charcoal-700 mb-1">
+            <label className="block text-[12px] font-semibold text-[#111827] mb-1.5 pl-1">
               Note for Customer (Optional)
             </label>
             <textarea
               rows={3}
               value={quoteNote}
               onChange={(e) => setQuoteNote(e.target.value)}
-              placeholder="e.g. Quote includes 300gsm cold-pressed cotton paper and protective fixative..."
-              className="w-full p-3 rounded-2xl bg-cream-50 border border-cream-300 text-xs text-charcoal-900"
+              placeholder="Includes 300 GSM archival paper and UV fixative..."
+              className="w-full p-3.5 rounded-[16px] bg-[#f8f7fb] border border-[#e2e2e7] text-[13px] text-[#111827]"
             />
           </div>
-
-          <div className="flex justify-end gap-3 pt-3 border-t border-cream-100">
-            <Button variant="secondary" onClick={() => setQuoteModalOpen(false)}>
+          <div className="flex justify-end gap-3 pt-2">
+            <Button variant="outline" onClick={() => setQuoteModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" loading={submittingQuote}>
+            <Button type="submit" variant="pink" loading={submittingQuote}>
               Dispatch Quote
             </Button>
           </div>
@@ -665,12 +625,12 @@ export const AdminOrderDetail = () => {
       <Modal
         isOpen={progressModalOpen}
         onClose={() => setProgressModalOpen(false)}
-        title="Upload Work-in-Progress Snap"
-        subtitle="This photo will be displayed on the customer's timeline and order dashboard"
+        title="Share Work-in-Progress Photo"
+        subtitle="Displayed live on the customer timeline"
       >
         <form onSubmit={handleUploadProgress} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold uppercase text-charcoal-700 mb-1">
+            <label className="block text-[12px] font-semibold text-[#111827] mb-1.5">
               Select Progress Image
             </label>
             <input
@@ -678,94 +638,83 @@ export const AdminOrderDetail = () => {
               accept="image/*"
               required
               onChange={(e) => setProgressFile(e.target.files[0])}
-              className="text-xs text-charcoal-700 file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:bg-terracotta-50 file:text-terracotta-600 hover:file:bg-terracotta-100"
+              className="text-[12px] text-[#3c3c43] file:mr-3 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-[12px] file:font-semibold file:bg-[#ffe5ee] file:text-[#ff0155] hover:file:bg-[#ffc6da]"
             />
           </div>
-
           <Input
             label="Caption / Stage Note"
-            placeholder="e.g. Underdrawing completed, beginning first layer of watercolor wash"
+            placeholder="e.g. First watercolor wash & eye highlights done"
             value={progressCaption}
             onChange={(e) => setProgressCaption(e.target.value)}
           />
-
-          <div className="flex justify-end gap-3 pt-3 border-t border-cream-100">
-            <Button variant="secondary" onClick={() => setProgressModalOpen(false)}>
+          <div className="flex justify-end gap-3 pt-2">
+            <Button variant="outline" onClick={() => setProgressModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" loading={uploadingProgress}>
-              Share Progress Photo
+            <Button type="submit" variant="pink" loading={uploadingProgress}>
+              Share Photo
             </Button>
           </div>
         </form>
       </Modal>
 
-      {/* Courier & Shipping Modal */}
+      {/* Shipping Modal */}
       <Modal
         isOpen={shippingModalOpen}
         onClose={() => setShippingModalOpen(false)}
-        title="Dispatch & Add Tracking"
-        subtitle="This marks the order as Shipped and sends tracking details to the customer"
+        title="Dispatch & Tracking"
+        subtitle="Marks commission as Shipped"
       >
         <form onSubmit={handleUpdateShipping} className="space-y-4">
           <Input
-            label="Courier Partner Name"
+            label="Courier Partner"
             value={courierName}
             onChange={(e) => setCourierName(e.target.value)}
-            placeholder="e.g. BlueDart / Delhivery / DTDC"
             required
           />
-
           <Input
             label="Tracking Number (AWB)"
             value={trackingNumber}
             onChange={(e) => setTrackingNumber(e.target.value)}
-            placeholder="e.g. BD123456789IN"
             required
           />
-
           <Input
-            label="Direct Tracking Web Link (Optional)"
+            label="Tracking URL (Optional)"
             value={trackingUrl}
             onChange={(e) => setTrackingUrl(e.target.value)}
             placeholder="https://..."
           />
-
-          <div className="flex justify-end gap-3 pt-3 border-t border-cream-100">
-            <Button variant="secondary" onClick={() => setShippingModalOpen(false)}>
+          <div className="flex justify-end gap-3 pt-2">
+            <Button variant="outline" onClick={() => setShippingModalOpen(false)}>
               Cancel
             </Button>
-            <Button type="submit" variant="primary" loading={updatingShipping}>
-              Mark as Shipped
+            <Button type="submit" variant="pink" loading={updatingShipping}>
+              Mark Shipped
             </Button>
           </div>
         </form>
       </Modal>
 
-      {/* Reject Order Modal */}
+      {/* Reject Modal */}
       <Modal
         isOpen={rejectModalOpen}
         onClose={() => setRejectModalOpen(false)}
         title="Reject Custom Order"
-        subtitle="Customer will be informed of this reason"
+        subtitle="Customer will be notified of this reason"
       >
         <div className="space-y-4">
           <textarea
             rows={3}
             value={rejectReason}
             onChange={(e) => setRejectReason(e.target.value)}
-            placeholder="Reason for rejecting (e.g. reference photo too blurry, medium unavailable, artist schedule fully booked)..."
-            className="w-full p-3 rounded-2xl bg-cream-50 border border-cream-300 text-xs text-charcoal-900"
+            placeholder="e.g. Reference photo too blurred or schedule booked..."
+            className="w-full p-3.5 rounded-[16px] bg-[#f8f7fb] border border-[#e2e2e7] text-[13px] text-[#111827]"
           />
           <div className="flex justify-end gap-3">
-            <Button variant="secondary" onClick={() => setRejectModalOpen(false)}>
+            <Button variant="outline" onClick={() => setRejectModalOpen(false)}>
               Cancel
             </Button>
-            <Button
-              variant="danger"
-              loading={submittingReject}
-              onClick={handleRejectOrder}
-            >
+            <Button variant="danger" loading={submittingReject} onClick={handleRejectOrder}>
               Confirm Reject
             </Button>
           </div>
