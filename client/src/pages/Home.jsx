@@ -117,9 +117,14 @@ const FALLBACK_REVIEWS = [
 ];
 
 const BlurChars = ({ text }) =>
-  text.split('').map((ch, idx) => (
-    <span key={idx} className="blur-char">
-      {ch === ' ' ? '\u00A0' : ch}
+  text.split(' ').map((word, wIdx, arr) => (
+    <span key={wIdx} className="inline-block whitespace-nowrap">
+      {word.split('').map((ch, cIdx) => (
+        <span key={cIdx} className="blur-char">
+          {ch}
+        </span>
+      ))}
+      {wIdx < arr.length - 1 ? '\u00A0' : ''}
     </span>
   ));
 
@@ -134,12 +139,15 @@ export const Home = () => {
   const [ripples, setRipples] = useState([]);
   const { wishlistedIds, toggleWishlist } = useWishlist();
 
-  const wordmarkShort = (siteName || "chulbul's").split(' ')[0].toLowerCase();
+  const wordmarkShort = "chulbul's ART";
 
   // Desktop scrollytelling refs
   const desktopSectionRef = useRef(null);
   const pinStageRef = useRef(null);
   const phase0Ref = useRef(null);
+  const heroLogoRef = useRef(null);
+  const heroCopyRef = useRef(null);
+  const heroScrollCueRef = useRef(null);
   const phase1Ref = useRef(null);
   const phase2Ref = useRef(null);
   const phase3Ref = useRef(null);
@@ -191,7 +199,52 @@ export const Home = () => {
     ctx.putImageData(img, 0, 0);
   }, []);
 
-  // Desktop GSAP Pinned 6-Phase Editorial Scrollytelling
+  // Intro-to-hero centered name -> visible right underneath white plate, holds briefly, glides smoothly up as copy reveals
+  useEffect(() => {
+    const playIntroNameLift = () => {
+      if (window.innerWidth < 769 || !heroLogoRef.current || !heroCopyRef.current) return;
+      const introTl = gsap.timeline();
+      gsap.set(heroLogoRef.current, { y: 56, scale: 1.14, opacity: 1, filter: 'blur(0px)' });
+      gsap.set(heroCopyRef.current, { opacity: 0, y: 20 });
+      if (heroScrollCueRef.current) gsap.set(heroScrollCueRef.current, { opacity: 0, y: 10 });
+
+      // Hold centered wordmark cleanly for 0.65s, then glide smoothly up as tagline & buttons emerge
+      introTl
+        .to(
+          heroLogoRef.current,
+          {
+            y: 0,
+            scale: 1,
+            duration: 0.85,
+            ease: 'power3.inOut',
+          },
+          0.65
+        )
+        .to(
+          heroCopyRef.current,
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.65,
+            ease: 'power2.out',
+          },
+          '-=0.35'
+        );
+
+      if (heroScrollCueRef.current) {
+        introTl.to(
+          heroScrollCueRef.current,
+          { opacity: 1, y: 0, duration: 0.5, ease: 'power2.out' },
+          '-=0.25'
+        );
+      }
+    };
+
+    window.addEventListener('scribble-loader-complete', playIntroNameLift);
+    return () => window.removeEventListener('scribble-loader-complete', playIntroNameLift);
+  }, []);
+
+  // Desktop GSAP Pinned 6-Phase Editorial Scrollytelling (slow, deliberate pacing + clear plateaus)
   useEffect(() => {
     const mm = gsap.matchMedia();
 
@@ -208,90 +261,168 @@ export const Home = () => {
         scrollTrigger: {
           trigger: triggerEl,
           start: 'top top',
-          end: '+=440%',
+          end: '+=920%',
           pin: true,
-          scrub: 0.9,
+          scrub: 1.25,
           anticipatePin: 1,
+          invalidateOnRefresh: true,
+          onUpdate: (self) => {
+            window.dispatchEvent(
+              new CustomEvent('scribble-hero-docked', { detail: self.progress > 0.045 })
+            );
+          },
         },
       });
 
-      // Phase 0 -> Phase 1 (White hero wordmark ascends -> Sunlit studio desk zoom focus)
-      tl.to(phase0Ref.current, { scale: 0.85, y: -60, autoAlpha: 0, duration: 0.8, ease: 'power2.in' }, 0.1)
+      // PHASE 0 -> PHASE 1 (0.0 -> 2.8): Centered wordmark shrinks & glides to top-left pill; desk blurs into focus
+      tl.to(
+        heroCopyRef.current,
+        { opacity: 0, y: -24, duration: 0.7, ease: 'power2.in' },
+        0.1
+      )
+        .to(
+          heroScrollCueRef.current,
+          { opacity: 0, duration: 0.4 },
+          0.1
+        )
+        .to(
+          heroLogoRef.current,
+          {
+            x: '-41vw',
+            y: '-43vh',
+            scale: 0.24,
+            opacity: 0,
+            duration: 1.4,
+            ease: 'power3.inOut',
+          },
+          0.15
+        )
+        .to(phase0Ref.current, { autoAlpha: 0, duration: 0.6 }, 1.1)
         .fromTo(
           phase1Ref.current,
           { autoAlpha: 0, scale: 1.12, filter: 'blur(20px)' },
-          { autoAlpha: 1, scale: 1, filter: 'blur(0px)', duration: 1.0, ease: 'power2.out' },
-          0.45
-        );
-
-      // Phase 1 -> Phase 2 (Fade Phase 1 cleanly before Dark Maroon enters to prevent text bleed)
-      tl.to(phase1Ref.current, { autoAlpha: 0, scale: 0.94, duration: 0.5 }, 1.6)
-        .fromTo(
-          phase2Ref.current,
-          { autoAlpha: 0 },
-          { autoAlpha: 1, duration: 0.65, ease: 'power2.out' },
-          2.15
+          { autoAlpha: 1, scale: 1, filter: 'blur(0px)', duration: 1.4, ease: 'power2.out' },
+          1.35
         )
         .fromTo(
+          '.phase1-tool',
+          { opacity: 0, scale: 0.75, y: 20 },
+          { opacity: 1, scale: 1, y: 0, stagger: 0.22, duration: 0.9, ease: 'back.out(1.2)' },
+          1.9
+        )
+        .fromTo(
+          '.phase1-corner-card',
+          { opacity: 0, y: 26 },
+          { opacity: 1, y: 0, duration: 0.8, ease: 'power3.out' },
+          2.2
+        );
+
+      // HOLD PHASE 1 (3.0 -> 5.0)
+      tl.to(phase1Ref.current, { autoAlpha: 0, scale: 0.95, duration: 0.8 }, 5.0);
+
+      // PHASE 2 (5.8 -> 8.2): Deep Maroon "Heirloom Fine Art / For Collectors" staggered entrance
+      tl.fromTo(
+        phase2Ref.current,
+        { autoAlpha: 0 },
+        { autoAlpha: 1, duration: 0.9, ease: 'power2.out' },
+        5.85
+      )
+        .fromTo(
           '.phase2-fan-card',
-          { y: 60, opacity: 0, scale: 0.86 },
-          { y: 0, opacity: 1, scale: 1, stagger: 0.08, duration: 0.7, ease: 'power3.out' },
-          2.15
+          { y: 75, opacity: 0, scale: 0.82 },
+          { y: 0, opacity: 1, scale: 1, stagger: 0.24, duration: 1.0, ease: 'power3.out' },
+          6.2
+        )
+        .fromTo(
+          '.phase2-kicker',
+          { opacity: 0, y: 14 },
+          { opacity: 1, y: 0, duration: 0.65, ease: 'power2.out' },
+          6.6
         )
         .fromTo(
           '.phase2-blur .blur-char',
-          { opacity: 0, filter: 'blur(10px)', y: 12 },
-          { opacity: 1, filter: 'blur(0px)', y: 0, stagger: 0.015, duration: 0.55 },
-          2.25
+          { opacity: 0, filter: 'blur(12px)', y: 12 },
+          { opacity: 1, filter: 'blur(0px)', y: 0, stagger: 0.024, duration: 0.8 },
+          6.8
+        )
+        .fromTo(
+          '.phase2-cta',
+          { opacity: 0, y: 16 },
+          { opacity: 1, y: 0, duration: 0.7, ease: 'power2.out' },
+          7.6
         );
 
-      // Phase 2 -> Phase 3 (4 Signature Medium Columns sliding up)
-      tl.to(phase2Ref.current, { autoAlpha: 0, duration: 0.6 }, 3.35)
+      // HOLD PHASE 2 LONG & CLEAR (8.3 -> 11.4)
+      tl.to(phase2Ref.current, { autoAlpha: 0, duration: 0.85 }, 11.4);
+
+      // PHASE 3 (12.25 -> 15.1): 4 Dashed Signature Mediums sequential entrance
+      tl.fromTo(
+        phase3Ref.current,
+        { autoAlpha: 0 },
+        { autoAlpha: 1, duration: 0.85 },
+        12.25
+      )
         .fromTo(
-          phase3Ref.current,
-          { autoAlpha: 0 },
-          { autoAlpha: 1, duration: 0.7 },
-          3.45
+          '.phase3-spotlight',
+          { opacity: 0, x: -30, scale: 0.92 },
+          { opacity: 1, x: 0, scale: 1, duration: 0.95, ease: 'power3.out' },
+          12.45
         )
         .fromTo(
           '.phase3-col',
-          { yPercent: 22, opacity: 0 },
-          { yPercent: 0, opacity: 1, stagger: 0.09, duration: 0.7, ease: 'power3.out' },
-          3.55
+          { yPercent: 28, opacity: 0 },
+          { yPercent: 0, opacity: 1, stagger: 0.36, duration: 1.05, ease: 'power3.out' },
+          12.8
         );
 
-      // Phase 3 -> Phase 4 (Cool Mist "For Story Keepers" + Size Guide Scale Morph)
-      tl.to(phase3Ref.current, { autoAlpha: 0, duration: 0.6 }, 4.65)
+      // HOLD PHASE 3 LONG & CLEAR (15.1 -> 18.2)
+      tl.to(phase3Ref.current, { autoAlpha: 0, duration: 0.85 }, 18.2);
+
+      // PHASE 4 (19.05 -> 21.6): Cool Slate Mist "For Story Keepers" + Archival Sizes
+      tl.fromTo(
+        phase4Ref.current,
+        { autoAlpha: 0 },
+        { autoAlpha: 1, duration: 0.9 },
+        19.05
+      )
         .fromTo(
-          phase4Ref.current,
-          { autoAlpha: 0 },
-          { autoAlpha: 1, duration: 0.8 },
-          4.8
+          '.phase4-header',
+          { opacity: 0, y: 20 },
+          { opacity: 1, y: 0, duration: 0.85, ease: 'power2.out' },
+          19.35
         )
         .fromTo(
           '.phase4-size-card',
-          { scale: 0.82, opacity: 0, y: 24 },
-          { scale: 1, opacity: 1, y: 0, stagger: 0.1, duration: 0.6, ease: 'back.out(1.2)' },
-          4.9
+          { scale: 0.82, opacity: 0, y: 32 },
+          { scale: 1, opacity: 1, y: 0, stagger: 0.25, duration: 0.9, ease: 'back.out(1.2)' },
+          19.85
         );
 
-      // Phase 4 -> Phase 5 (Obsidian Film Grain -> Bespoke Studio Showcase Cards)
-      tl.to(phase4Ref.current, { autoAlpha: 0, duration: 0.6 }, 6.0)
-        .fromTo(
-          phase5Ref.current,
-          { autoAlpha: 0 },
-          { autoAlpha: 1, duration: 0.8 },
-          6.15
-        )
+      // HOLD PHASE 4 LONG & CLEAR (21.6 -> 24.4)
+      tl.to(phase4Ref.current, { autoAlpha: 0, duration: 0.85 }, 24.4);
+
+      // PHASE 5 (25.25 -> 27.9): Obsidian Film Grain -> Bespoke Art Studio
+      tl.fromTo(
+        phase5Ref.current,
+        { autoAlpha: 0 },
+        { autoAlpha: 1, duration: 0.95 },
+        25.25
+      )
         .fromTo(
           '.phase5-reveal',
-          { y: 28, opacity: 0 },
-          { y: 0, opacity: 1, stagger: 0.1, duration: 0.65, ease: 'power3.out' },
-          6.3
+          { y: 34, opacity: 0 },
+          { y: 0, opacity: 1, stagger: 0.28, duration: 0.95, ease: 'power3.out' },
+          25.7
         );
+
+      // HOLD PHASE 5 AT END (27.9 -> 30.6) so user reads & interacts cleanly before unpinning
+      tl.to({}, { duration: 2.7 }, 27.9);
     });
 
-    return () => mm.revert();
+    return () => {
+      window.dispatchEvent(new CustomEvent('scribble-hero-docked', { detail: true }));
+      mm.revert();
+    };
   }, []);
 
   // Mouse interaction for Phase 1 magnetic studio props & Phase 2 3D fan tilt
@@ -403,34 +534,41 @@ export const Home = () => {
             ref={phase0Ref}
             className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-white px-8"
           >
-            <div className="flex flex-col items-center text-center gap-5">
-              <ScribbleWordmark
-                text={wordmarkShort}
-                subtitle="ORIGINAL ART & COMMISSIONS"
-                variant="white"
-                size="hero"
-              />
-              <p className="max-w-lg text-[15px] text-[#6e6e73] font-medium tracking-[-0.01em] mt-2">
-                Handcrafted portraits, watercolors, and heirloom oils painted stroke by stroke from your memories.
-              </p>
-              <div className="flex items-center gap-3 mt-2">
-                <Link
-                  to="/custom-order"
-                  className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#ff0457] hover:bg-[#d90349] text-white text-[13px] font-bold shadow-[0_10px_28px_rgba(255,4,87,0.3)] transition-all hover:-translate-y-0.5"
-                >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Commission Custom Art</span>
-                </Link>
-                <Link
-                  to="/gallery"
-                  className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#f2f1f6] hover:bg-[#e5e4ea] text-[#111827] text-[13px] font-semibold transition-colors"
-                >
-                  <span>Explore Gallery</span>
-                </Link>
+            <div className="flex flex-col items-center text-center gap-4">
+              <div ref={heroLogoRef} className="will-change-transform">
+                <ScribbleWordmark
+                  text={wordmarkShort}
+                  subtitle="HANDMADE FINE ART STUDIO"
+                  variant="white"
+                  size="hero"
+                />
+              </div>
+              <div ref={heroCopyRef} className="flex flex-col items-center gap-4">
+                <p className="max-w-lg text-[15px] text-[#6e6e73] font-medium tracking-[-0.01em] mt-1">
+                  Handcrafted portraits, watercolors, and heirloom oils painted stroke by stroke from your memories.
+                </p>
+                <div className="flex items-center gap-3 mt-1">
+                  <Link
+                    to="/custom-order"
+                    className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#ff0457] hover:bg-[#d90349] text-white text-[13px] font-bold shadow-[0_10px_28px_rgba(255,4,87,0.3)] transition-all hover:-translate-y-0.5"
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    <span>Commission Custom Art</span>
+                  </Link>
+                  <Link
+                    to="/gallery"
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#f2f1f6] hover:bg-[#e5e4ea] text-[#111827] text-[13px] font-semibold transition-colors"
+                  >
+                    <span>Explore Gallery</span>
+                  </Link>
+                </div>
               </div>
             </div>
 
-            <div className="absolute bottom-9 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 text-[#6e6e73] animate-bounce">
+            <div
+              ref={heroScrollCueRef}
+              className="absolute bottom-9 left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5 text-[#6e6e73] animate-bounce"
+            >
               <span className="text-[11px] font-semibold uppercase tracking-[0.2em]">
                 scroll down
               </span>
@@ -461,7 +599,7 @@ export const Home = () => {
               ref={(el) => (propsRefs.current[0] = el)}
               onMouseEnter={() => setTooltipLabel('Charcoal Sketchbook')}
               onMouseLeave={() => setTooltipLabel(null)}
-              className="absolute top-[16%] left-[12%] z-20 p-4 rounded-2xl bg-white/85 backdrop-blur-md shadow-[0_14px_30px_rgba(30,15,5,0.14)] -rotate-6 border border-white cursor-pointer transition-shadow hover:shadow-xl"
+              className="phase1-tool absolute top-[16%] left-[12%] z-20 p-4 rounded-2xl bg-white/85 backdrop-blur-md shadow-[0_14px_30px_rgba(30,15,5,0.14)] -rotate-6 border border-white cursor-pointer transition-shadow hover:shadow-xl"
             >
               <Feather className="w-7 h-7 text-[#111827]" />
               <span className="block text-[10px] font-bold tracking-wider uppercase text-[#6e6e73] mt-1">
@@ -473,7 +611,7 @@ export const Home = () => {
               ref={(el) => (propsRefs.current[1] = el)}
               onMouseEnter={() => setTooltipLabel('Mineral Pigment Palette')}
               onMouseLeave={() => setTooltipLabel(null)}
-              className="absolute top-[18%] right-[13%] z-20 p-4 rounded-full bg-white/90 backdrop-blur-md shadow-[0_14px_30px_rgba(30,15,5,0.14)] rotate-12 border border-white cursor-pointer"
+              className="phase1-tool absolute top-[18%] right-[13%] z-20 p-4 rounded-full bg-white/90 backdrop-blur-md shadow-[0_14px_30px_rgba(30,15,5,0.14)] rotate-12 border border-white cursor-pointer"
             >
               <Palette className="w-8 h-8 text-[#ff0457]" />
             </div>
@@ -482,7 +620,7 @@ export const Home = () => {
               ref={(el) => (propsRefs.current[2] = el)}
               onMouseEnter={() => setTooltipLabel('Reference Print Camera')}
               onMouseLeave={() => setTooltipLabel(null)}
-              className="absolute bottom-[22%] right-[14%] z-20 p-4 rounded-2xl bg-white/88 backdrop-blur-md shadow-[0_14px_30px_rgba(30,15,5,0.14)] -rotate-6 border border-white cursor-pointer"
+              className="phase1-tool absolute bottom-[22%] right-[14%] z-20 p-4 rounded-2xl bg-white/90 backdrop-blur-md shadow-[0_14px_30px_rgba(30,15,5,0.14)] -rotate-6 border border-white cursor-pointer"
             >
               <Camera className="w-7 h-7 text-[#111827]" />
               <span className="block text-[10px] font-bold tracking-wider uppercase text-[#6e6e73] mt-1">
@@ -501,7 +639,7 @@ export const Home = () => {
             </div>
 
             {/* Corner Frosted Glass Info Box matching myscribble .corner-card */}
-            <div className="absolute bottom-14 left-12 z-30 max-w-md px-6 py-4 rounded-[20px] bg-white/75 backdrop-blur-xl border border-white/80 shadow-[0_12px_32px_rgba(0,0,0,0.08)]">
+            <div className="phase1-corner-card absolute bottom-14 left-12 z-30 max-w-md px-6 py-4 rounded-[20px] bg-white/75 backdrop-blur-xl border border-white/80 shadow-[0_12px_32px_rgba(0,0,0,0.08)]">
               <p className="text-[13px] font-bold tracking-[0.14em] text-[#111827] uppercase leading-snug">
                 FOR THE MEMORIES YOU NEVER WANT TO FORGET
               </p>
@@ -551,7 +689,7 @@ export const Home = () => {
 
               {/* Right Typography Reveal */}
               <div className="col-span-6 space-y-5 text-left">
-                <span className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 border border-white/20 text-[#ffc2d7] text-[11px] font-bold uppercase tracking-widest">
+                <span className="phase2-kicker inline-flex items-center px-3 py-1 rounded-full bg-white/10 border border-white/20 text-[#ffc2d7] text-[11px] font-bold uppercase tracking-widest">
                   Heirloom Fine Art
                 </span>
                 <h2 className="phase2-blur editorial-serif text-6xl lg:text-7xl text-white font-normal leading-[0.98]">
@@ -560,7 +698,7 @@ export const Home = () => {
                 <p className="phase2-blur text-lg text-white/80 font-normal leading-relaxed max-w-md">
                   <BlurChars text="For memories that belong anywhere and everywhere." />
                 </p>
-                <div className="pt-2">
+                <div className="phase2-cta pt-2">
                   <Link
                     to="/gallery"
                     className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white text-[#111827] text-[13px] font-bold hover:bg-[#ffe5ee] transition-colors"
@@ -579,7 +717,7 @@ export const Home = () => {
             className="absolute inset-0 z-40 grid grid-cols-12 bg-[#16161b] text-white"
           >
             {/* Left Framed Spotlight */}
-            <div className="col-span-4 flex flex-col items-center justify-center p-10 border-r border-dashed border-white/20">
+            <div className="phase3-spotlight col-span-4 flex flex-col items-center justify-center p-10 border-r border-dashed border-white/20">
               <div className="w-[230px] aspect-[3/4] rounded-[16px] overflow-hidden border-[5px] border-white shadow-2xl">
                 <img
                   src="https://images.unsplash.com/photo-1578301978693-85fa9c0320b9?auto=format&fit=crop&w=700&q=80"
@@ -649,7 +787,7 @@ export const Home = () => {
             ref={phase4Ref}
             className="absolute inset-0 z-50 flex flex-col items-center justify-center px-12 bg-[#c1c7d0] text-[#111827]"
           >
-            <div className="max-w-5xl w-full text-center space-y-3 mb-10">
+            <div className="phase4-header max-w-5xl w-full text-center space-y-3 mb-10">
               <span className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/60 backdrop-blur-md text-[11px] font-bold uppercase tracking-widest text-[#111827]">
                 <Layers className="w-3.5 h-3.5 text-[#ff0457]" /> Archival Sizes
               </span>
@@ -844,7 +982,7 @@ export const Home = () => {
             />
           </div>
 
-          <div className="relative z-10 rounded-[18px] bg-white/82 backdrop-blur-xl p-4 border border-white/80">
+          <div className="relative z-10 rounded-[18px] bg-white/85 backdrop-blur-xl p-4 border border-white/80">
             <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#111827] leading-snug">
               FOR THE MEMORIES YOU NEVER WANT TO FORGET
             </p>

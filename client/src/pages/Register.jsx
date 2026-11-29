@@ -17,7 +17,7 @@ export const Register = () => {
   const { register, isAuthenticated } = useAuth();
   const { setPageTitle, siteName } = useSettings();
   const navigate = useNavigate();
-  const wordmarkShort = (siteName || "chulbul's").split(' ')[0].toLowerCase();
+  const wordmarkShort = "chulbul's ART";
 
   useEffect(() => {
     setPageTitle('Create Account');

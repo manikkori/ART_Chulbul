@@ -12,7 +12,7 @@ export const ForgotPassword = () => {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const { setPageTitle, siteName } = useSettings();
-  const wordmarkShort = (siteName || "chulbul's").split(' ')[0].toLowerCase();
+  const wordmarkShort = "chulbul's ART";
 
   useEffect(() => {
     setPageTitle('Forgot Password');

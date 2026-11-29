@@ -2,11 +2,11 @@ import React, { useId } from 'react';
 
 /**
  * Extruded bubble wordmark inspired by myscribble.in.
- * Renders crisp multi-layer SVG typography with thick stroke,
- * hard 3D offset extrusion, and optional hover prism shimmer.
+ * Renders crisp multi-layer SVG typography for "chulbul's ART"
+ * with thick outline stroke, 3D offset extrusion, and optional hover prism shimmer.
  */
 export const ScribbleWordmark = ({
-  text = "chulbul's",
+  text = "chulbul's ART",
   subtitle,
   variant = 'white', // 'white' | 'pink' | 'dark'
   size = 'md', // 'xs' | 'sm' | 'md' | 'lg' | 'hero' | 'footer'
@@ -20,7 +20,7 @@ export const ScribbleWordmark = ({
     sm: 'h-7 w-auto',
     md: 'h-8 w-auto',
     lg: 'h-11 w-auto',
-    hero: 'w-[280px] sm:w-[400px] md:w-[500px] h-auto',
+    hero: 'w-[300px] sm:w-[440px] md:w-[560px] h-auto',
     footer: 'h-7 sm:h-9 w-auto',
   };
 
@@ -29,27 +29,62 @@ export const ScribbleWordmark = ({
       fill: '#ffffff',
       stroke: '#111111',
       extrude: '#111111',
-      accent: '#ff0457',
+      artAccent: '#ffe5ee',
     },
     pink: {
       fill: '#ff0449',
       stroke: '#ff0449',
       extrude: '#99002a',
-      accent: '#ff8cb3',
+      artAccent: '#ff0449',
     },
     dark: {
       fill: '#111827',
       stroke: '#111827',
       extrude: '#ff0457',
-      accent: '#ff0457',
+      artAccent: '#ff0457',
     },
   };
 
   const colors = palette[variant] || palette.white;
-  const charCount = Math.max(text.length, 6);
-  const viewWidth = Math.round(charCount * 28 + 36);
-  const viewHeight = subtitle ? 86 : 68;
+  const charCount = Math.max(text.length, 8);
+  const viewWidth = Math.round(charCount * 24 + 54);
+  const viewHeight = subtitle ? 90 : 70;
   const isCleanPink = variant === 'pink';
+
+  // Split trailing "ART" word cleanly if present so "chulbul's" keeps script charm and "ART" pops sharply
+  const hasArtSuffix = /\bart$/i.test(text.trim());
+  const mainWord = hasArtSuffix ? text.trim().replace(/\s+art$/i, '') : text;
+  const suffixWord = hasArtSuffix ? text.trim().slice(mainWord.length).trim() : null;
+
+  const renderTextRuns = (isPrism = false, isExtrude = false) => (
+    <>
+      <tspan
+        style={{
+          fontFamily: "'Caveat', 'Outfit', cursive, sans-serif",
+          fontWeight: 700,
+          fontSize: '46px',
+          letterSpacing: '-0.02em',
+        }}
+      >
+        {mainWord}
+      </tspan>
+      {suffixWord && (
+        <tspan
+          dx="8"
+          dy="-2"
+          fill={isPrism ? undefined : isExtrude ? colors.extrude : isCleanPink ? '#ff0449' : '#ff0457'}
+          style={{
+            fontFamily: "'Outfit', 'Inter', sans-serif",
+            fontWeight: 900,
+            fontSize: '26px',
+            letterSpacing: '0.06em',
+          }}
+        >
+          {suffixWord}
+        </tspan>
+      )}
+    </>
+  );
 
   return (
     <span
@@ -84,14 +119,8 @@ export const ScribbleWordmark = ({
             strokeLinejoin="round"
             strokeLinecap="round"
             transform="translate(2.5, 4)"
-            style={{
-              fontFamily: "'Caveat', 'Outfit', cursive, sans-serif",
-              fontWeight: 700,
-              fontSize: '46px',
-              letterSpacing: '-0.02em',
-            }}
           >
-            {text}
+            {renderTextRuns(false, true)}
           </text>
         )}
 
@@ -102,18 +131,12 @@ export const ScribbleWordmark = ({
           textAnchor="middle"
           fill={colors.fill}
           stroke={colors.stroke}
-          strokeWidth={isCleanPink ? '1.2' : '7'}
+          strokeWidth={isCleanPink ? '1.1' : '6.8'}
           strokeLinejoin="round"
           strokeLinecap="round"
-          style={{
-            paintOrder: 'stroke fill',
-            fontFamily: "'Caveat', 'Outfit', cursive, sans-serif",
-            fontWeight: 700,
-            fontSize: '46px',
-            letterSpacing: '-0.02em',
-          }}
+          style={{ paintOrder: 'stroke fill' }}
         >
-          {text}
+          {renderTextRuns(false, false)}
         </text>
 
         {/* Hover Holographic Glint Layer */}
@@ -124,14 +147,8 @@ export const ScribbleWordmark = ({
             textAnchor="middle"
             fill={`url(#wm-prism-${uid})`}
             className="opacity-0 transition-opacity duration-300 group-hover/wm:opacity-80 pointer-events-none"
-            style={{
-              fontFamily: "'Caveat', 'Outfit', cursive, sans-serif",
-              fontWeight: 700,
-              fontSize: '46px',
-              letterSpacing: '-0.02em',
-            }}
           >
-            {text}
+            {renderTextRuns(true, false)}
           </text>
         )}
 
@@ -139,7 +156,7 @@ export const ScribbleWordmark = ({
         {subtitle && (
           <text
             x="50%"
-            y="72"
+            y="74"
             textAnchor="middle"
             fill={isCleanPink ? '#ff0449' : '#6e6e73'}
             style={{

@@ -50,7 +50,13 @@ export const App = () => {
 
   return (
     <>
-      {showIntro && <ScribbleStackLoader onComplete={() => setShowIntro(false)} />}
+      {showIntro && (
+        <ScribbleStackLoader
+          onComplete={() => {
+            setShowIntro(false);
+          }}
+        />
+      )}
 
       <Toaster
         position="top-center"

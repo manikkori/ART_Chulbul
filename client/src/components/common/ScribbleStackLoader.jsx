@@ -15,14 +15,16 @@ const STACK_FRAMES = [
   ...STACK_ARTWORKS.map((src) => ({ type: 'image', src })),
   { type: 'image', src: STACK_ARTWORKS[0] },
   { type: 'image', src: STACK_ARTWORKS[3] },
+  { type: 'image', src: STACK_ARTWORKS[1] },
+  { type: 'image', src: STACK_ARTWORKS[4] },
   { type: 'color', color: '#ffffff' },
 ];
 
 /**
- * Exact myscribble.in .stack-stage GSAP stack-and-zoom preloader.
- * Hot-pink (#ff0457) stage, minimal weight-200 counter top-left,
- * Figma-handle framed art cards popping in perspective, ending
- * with a pure white plate zoom into the hero canvas.
+ * Extended ~4.3s GSAP stack-and-zoom preloader matching myscribble.in.
+ * Hot-pink (#ff0457) stage, minimal weight-200 counter top-left (0 -> 100),
+ * Figma-handle framed art cards popping in perspective, holding briefly at 100
+ * before expanding into the pure white hero canvas.
  */
 export const ScribbleStackLoader = ({ onComplete }) => {
   const stageRef = useRef(null);
@@ -36,7 +38,6 @@ export const ScribbleStackLoader = ({ onComplete }) => {
   }, [onComplete]);
 
   useEffect(() => {
-    // Lock scroll smoothly during reveal
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
@@ -46,8 +47,7 @@ export const ScribbleStackLoader = ({ onComplete }) => {
       if (onCompleteRef.current) onCompleteRef.current();
     };
 
-    // Preload images with non-blocking timeout safety (max 1.2s wait)
-    let readyRatio = 0.35;
+    let readyRatio = 0.25;
     let loaded = 0;
     const total = STACK_ARTWORKS.length;
     STACK_ARTWORKS.forEach((src) => {
@@ -63,12 +63,12 @@ export const ScribbleStackLoader = ({ onComplete }) => {
 
     const safetyBoost = setTimeout(() => {
       readyRatio = 1;
-    }, 950);
+    }, 1900);
 
     const ctx = gsap.context(() => {
       if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
         if (counterRef.current) counterRef.current.textContent = '100';
-        gsap.delayedCall(0.2, finish);
+        gsap.delayedCall(0.3, finish);
         return;
       }
 
@@ -84,8 +84,8 @@ export const ScribbleStackLoader = ({ onComplete }) => {
       });
 
       const tl = gsap.timeline();
-      const minDur = 0.13;
-      const maxDur = 0.42;
+      const minDur = 0.24;
+      const maxDur = 0.64;
       const count = STACK_FRAMES.length;
 
       STACK_FRAMES.forEach((_, idx) => {
@@ -94,10 +94,10 @@ export const ScribbleStackLoader = ({ onComplete }) => {
         const isFirst = idx === 0;
         const isLast = idx === count - 1;
         const progress = idx / (count - 1);
-        const dur = isLast ? 0.45 : minDur + (maxDur - minDur) * Math.pow(progress, 1.5);
-        const overlap = dur * 0.72;
-        const pos = isFirst ? 0 : `-=${overlap}`;
-        const targetScale = 0.86 + idx * 0.036;
+        const dur = isLast ? 0.65 : minDur + (maxDur - minDur) * Math.pow(progress, 1.45);
+        const overlap = dur * 0.68;
+        const pos = isFirst ? 0.15 : `-=${overlap}`;
+        const targetScale = 0.84 + idx * 0.032;
 
         if (!isFirst) {
           const prev = cardsRef.current[idx - 1];
@@ -113,7 +113,7 @@ export const ScribbleStackLoader = ({ onComplete }) => {
             opacity: 1,
             filter: 'blur(0px)',
             duration: dur,
-            ease: isLast ? 'power2.out' : 'back.out(1.3)',
+            ease: isLast ? 'power2.out' : 'back.out(1.25)',
           },
           pos
         );
@@ -138,10 +138,12 @@ export const ScribbleStackLoader = ({ onComplete }) => {
           if (counterRef.current) counterRef.current.textContent = '100';
         });
 
+        // Pause briefly at 100, then scale white plate while cross-fading stage right as it fills screen
+        let handoffFired = false;
         tl.to(
           finalCard,
           {
-            scale: 15,
+            scale: 12,
             duration: 1.35,
             ease: 'power3.inOut',
             onStart: () => {
@@ -149,28 +151,40 @@ export const ScribbleStackLoader = ({ onComplete }) => {
                 if (c && idx < count - 1) gsap.set(c, { opacity: 0 });
               });
               if (counterRef.current) {
-                gsap.to(counterRef.current, { opacity: 0, duration: 0.3 });
+                gsap.to(counterRef.current, { opacity: 0, duration: 0.4 });
+              }
+            },
+            onUpdate: function () {
+              // Right as the expanding white frame fills the viewport (~62%), begin smooth dissolve onto hero name
+              if (this.progress() >= 0.62 && !handoffFired) {
+                handoffFired = true;
+                window.dispatchEvent(new CustomEvent('scribble-loader-complete'));
+                gsap.to(stageRef.current, {
+                  opacity: 0,
+                  duration: 0.48,
+                  ease: 'power2.out',
+                  onComplete: finish,
+                });
               }
             },
             onComplete: () => {
-              gsap.to(stageRef.current, {
-                opacity: 0,
-                duration: 0.25,
-                ease: 'power2.out',
-                onComplete: finish,
-              });
+              if (!handoffFired) {
+                handoffFired = true;
+                window.dispatchEvent(new CustomEvent('scribble-loader-complete'));
+                finish();
+              }
             },
           },
-          '+=0.08'
+          '+=0.35'
         );
 
         tl.to(
           finalCard,
-          { borderColor: 'rgba(17, 17, 17, 0)', duration: 0.25, ease: 'power2.out' },
+          { borderColor: 'rgba(17, 17, 17, 0)', duration: 0.35, ease: 'power2.out' },
           '<'
         );
         if (handles.length) {
-          tl.to(handles, { opacity: 0, duration: 0.25, ease: 'power2.out' }, '<');
+          tl.to(handles, { opacity: 0, duration: 0.35, ease: 'power2.out' }, '<');
         }
       } else {
         tl.call(finish);

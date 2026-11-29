@@ -66,19 +66,35 @@ export const Navbar = () => {
   const [accountOpen, setAccountOpen] = useState(false);
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [heroDocked, setHeroDocked] = useState(() =>
+    typeof window !== 'undefined' ? window.location.pathname !== '/' : true
+  );
 
   const explorePanelRef = useRef(null);
   const notifRef = useRef(null);
   const accountRef = useRef(null);
 
-  const wordmarkText = (siteName || "chulbul's").split(' ')[0].toLowerCase();
+  const wordmarkText = "chulbul's ART";
+  const isHomeRoute = location.pathname === '/';
 
-  // Track subtle scroll depth
+  // Track scroll depth & Home Phase 0 -> top-left dock handoff
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 36);
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled(y > 36);
+      setHeroDocked(location.pathname !== '/' || y > 180);
+    };
+    const onHeroDockedEvent = (e) => {
+      if (typeof e.detail === 'boolean') setHeroDocked(e.detail);
+    };
+    onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    window.addEventListener('scribble-hero-docked', onHeroDockedEvent);
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('scribble-hero-docked', onHeroDockedEvent);
+    };
+  }, [location.pathname]);
 
   // Close menus on route navigation
   useEffect(() => {
@@ -152,10 +168,14 @@ export const Navbar = () => {
       <header className="fixed top-0 left-0 right-0 z-[110] pointer-events-none">
         {/* ================= DESKTOP FLOATING PILL HEADER (> 768px) ================= */}
         <div className="hidden md:flex items-center justify-between px-[22px] pt-[18px]">
-          {/* Top-Left Wordmark Pill */}
+          {/* Top-Left Wordmark Pill (hidden on Home Phase 0 while centered wordmark sits center-stage until docked) */}
           <Link
             to="/"
-            className={`pointer-events-auto inline-flex items-center h-[44px] px-[18px] rounded-full transition-all duration-300 ${
+            className={`inline-flex items-center h-[44px] px-[18px] rounded-full transition-all duration-500 ${
+              isHomeRoute && !heroDocked && !exploreOpen
+                ? 'opacity-0 -translate-y-2 pointer-events-none'
+                : 'opacity-100 translate-y-0 pointer-events-auto'
+            } ${
               scrolled
                 ? 'bg-white/85 backdrop-blur-xl border border-white/80 shadow-[0_8px_24px_rgba(0,0,0,0.06)]'
                 : 'bg-white/75 backdrop-blur-xl border border-white/60 shadow-[0_4px_12px_rgba(0,0,0,0.03)]'
@@ -170,8 +190,8 @@ export const Navbar = () => {
             aria-label="Primary navigation"
             className={`pointer-events-auto flex items-center gap-1 h-[44px] px-2 rounded-full transition-all duration-300 ${
               scrolled
-                ? 'bg-white/88 backdrop-blur-xl border border-white/90 shadow-[0_8px_28px_rgba(0,0,0,0.08)]'
-                : 'bg-white/78 backdrop-blur-xl border border-white/70 shadow-[0_4px_16px_rgba(0,0,0,0.04)]'
+                ? 'bg-white/95 backdrop-blur-xl border border-white shadow-[0_8px_28px_rgba(0,0,0,0.12)]'
+                : 'bg-white/90 backdrop-blur-xl border border-white/90 shadow-[0_4px_16px_rgba(0,0,0,0.06)]'
             }`}
           >
             <button

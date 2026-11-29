@@ -16,7 +16,7 @@ export const Login = () => {
   const { setPageTitle, siteName } = useSettings();
   const navigate = useNavigate();
   const location = useLocation();
-  const wordmarkShort = (siteName || "chulbul's").split(' ')[0].toLowerCase();
+  const wordmarkShort = "chulbul's ART";
 
   useEffect(() => {
     setPageTitle('Sign In');

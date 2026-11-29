@@ -71,7 +71,7 @@ export const Footer = () => {
         </div>
 
         {/* Playful Interactive Gravity Shapes White Banner matching Footer_shapesBanner */}
-        <GravityShapesBanner siteName={displayName} />
+        <GravityShapesBanner siteName="chulbul's ART" />
       </div>
     </footer>
   );

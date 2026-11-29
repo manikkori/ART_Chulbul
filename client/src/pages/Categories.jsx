@@ -72,7 +72,7 @@ export const Categories = () => {
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
                 {cat.startingPrice && (
-                  <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/92 backdrop-blur-sm text-[11px] font-bold text-[#111827] shadow-xs">
+                  <span className="absolute top-3 left-3 px-3 py-1 rounded-full bg-white/95 backdrop-blur-sm text-[11px] font-bold text-[#111827] shadow-xs">
                     From {formatPrice(cat.startingPrice)}
                   </span>
                 )}
