@@ -2,7 +2,7 @@ import React, { useId } from 'react';
 
 /**
  * Extruded bubble wordmark inspired by myscribble.in.
- * Renders crisp multi-layer SVG typography for "chulbul's ART"
+ * Renders crisp multi-layer SVG typography for "chulbul's art"
  * with thick outline stroke, 3D offset extrusion, and optional hover prism shimmer.
  */
 export const ScribbleWordmark = ({
@@ -46,43 +46,23 @@ export const ScribbleWordmark = ({
   };
 
   const colors = palette[variant] || palette.white;
-  const charCount = Math.max(text.length, 8);
-  const viewWidth = Math.round(charCount * 24 + 54);
+  const cleanText = text.trim();
+  const charCount = Math.max(cleanText.length, 8);
+  const viewWidth = Math.round(charCount * 25 + 60);
   const viewHeight = subtitle ? 90 : 70;
   const isCleanPink = variant === 'pink';
 
-  // Split trailing "ART" word cleanly if present so "chulbul's" keeps script charm and "ART" pops sharply
-  const hasArtSuffix = /\bart$/i.test(text.trim());
-  const mainWord = hasArtSuffix ? text.trim().replace(/\s+art$/i, '') : text;
-  const suffixWord = hasArtSuffix ? text.trim().slice(mainWord.length).trim() : null;
-
   const renderTextRuns = () => (
-    <>
-      <tspan
-        style={{
-          fontFamily: "'Caveat', 'Outfit', cursive, sans-serif",
-          fontWeight: 700,
-          fontSize: '46px',
-          letterSpacing: '-0.02em',
-        }}
-      >
-        {mainWord}
-      </tspan>
-      {suffixWord && (
-        <tspan
-          dx="7"
-          dy="-1"
-          style={{
-            fontFamily: "'Caveat', 'Outfit', cursive, sans-serif",
-            fontWeight: 700,
-            fontSize: '36px',
-            letterSpacing: '0em',
-          }}
-        >
-          {suffixWord}
-        </tspan>
-      )}
-    </>
+    <tspan
+      style={{
+        fontFamily: "'Caveat', 'Outfit', cursive, sans-serif",
+        fontWeight: 700,
+        fontSize: '46px',
+        letterSpacing: '-0.02em',
+      }}
+    >
+      {cleanText}
+    </tspan>
   );
 
   return (
