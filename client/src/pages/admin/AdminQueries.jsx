@@ -1,224 +1,272 @@
-import React, { useEffect, useState } from 'react';
-import { MessageSquare, Send, CheckCircle2, Clock } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import {
+  MessageSquare,
+  Send,
+  CheckCircle2,
+  RotateCcw,
+  Mail,
+  Clock,
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+import api from '../../services/api';
 import { useSettings } from '../../context/SettingsContext';
 import { formatDate } from '../../utils/formatters';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
-import Modal from '../../components/common/Modal';
 import Skeleton from '../../components/common/Skeleton';
 import EmptyState from '../../components/common/EmptyState';
-import api from '../../services/api';
-import toast from 'react-hot-toast';
+import Pagination from '../../components/common/Pagination';
+
+const FILTER_TABS = [
+  { key: 'all', label: 'All Inquiries' },
+  { key: 'pending', label: 'Pending' },
+  { key: 'resolved', label: 'Resolved' },
+];
 
 export const AdminQueries = () => {
   const { setPageTitle } = useSettings();
   const [queries, setQueries] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
 
-  // Reply Modal
-  const [replyModalOpen, setReplyModalOpen] = useState(false);
-  const [selectedQuery, setSelectedQuery] = useState(null);
-  const [replyText, setReplyText] = useState('');
-  const [submittingReply, setSubmittingReply] = useState(false);
+  const [replyDrafts, setReplyDrafts] = useState({});
+  const [replyingId, setReplyingId] = useState(null);
+  const [updatingId, setUpdatingId] = useState(null);
 
   useEffect(() => {
-    setPageTitle('Customer Inquiries Inbox');
+    setPageTitle('Customer Inquiries | Admin');
+  }, [setPageTitle]);
+
+  useEffect(() => {
     fetchQueries();
-  }, [statusFilter, setPageTitle]);
+  }, [filterStatus, page]);
 
   const fetchQueries = async () => {
     setLoading(true);
     try {
-      const params = statusFilter !== 'all' ? { status: statusFilter } : {};
-      const res = await api.get('/queries', { params });
-      if (res.data?.success) setQueries(res.data.data);
+      const res = await api.get('/queries', {
+        params: {
+          status: filterStatus,
+          page,
+          limit: 15,
+        },
+      });
+      setQueries(res.data?.data || []);
+      setTotalPages(res.data?.meta?.pages || 1);
     } catch (err) {
-      toast.error('Failed to load queries');
+      toast.error('Failed to load inquiries');
     } finally {
       setLoading(false);
     }
   };
 
-  const openReplyModal = (q) => {
-    setSelectedQuery(q);
-    setReplyText('');
-    setReplyModalOpen(true);
-  };
-
-  const handleSendReply = async (e) => {
+  const handleSendReply = async (e, queryId) => {
     e.preventDefault();
-    if (!replyText.trim()) return;
+    const message = (replyDrafts[queryId] || '').trim();
+    if (!message) {
+      toast.error('Please write a reply first');
+      return;
+    }
 
-    setSubmittingReply(true);
+    setReplyingId(queryId);
     try {
-      const res = await api.post(`/queries/${selectedQuery._id}/reply`, {
-        message: replyText
-      });
-      if (res.data?.success) {
-        toast.success('Reply posted. The user will see it on their contact page.');
-        setReplyModalOpen(false);
-        fetchQueries();
-      }
+      const res = await api.post(`/queries/${queryId}/reply`, { message });
+      toast.success('Reply sent & inquiry marked resolved');
+      setReplyDrafts((prev) => ({ ...prev, [queryId]: '' }));
+      setQueries((prev) =>
+        prev.map((q) => (q._id === queryId ? res.data.data : q))
+      );
     } catch (err) {
-      toast.error('Failed to post reply');
+      toast.error(err.response?.data?.message || 'Failed to send reply');
     } finally {
-      setSubmittingReply(false);
+      setReplyingId(null);
     }
   };
 
   const handleToggleStatus = async (q) => {
-    const newStatus = q.status === 'pending' ? 'resolved' : 'pending';
+    const newStatus = q.status === 'resolved' ? 'pending' : 'resolved';
+    setUpdatingId(q._id);
     try {
-      await api.put(`/queries/${q._id}/status`, { status: newStatus });
-      toast.success(`Query marked as ${newStatus}`);
-      fetchQueries();
+      const res = await api.put(`/queries/${q._id}/status`, {
+        status: newStatus,
+      });
+      toast.success(
+        newStatus === 'resolved' ? 'Marked resolved' : 'Reopened inquiry'
+      );
+      setQueries((prev) =>
+        prev.map((item) => (item._id === q._id ? res.data.data : item))
+      );
     } catch (err) {
       toast.error('Failed to update status');
+    } finally {
+      setUpdatingId(null);
     }
   };
 
   return (
-    <div className="space-y-8 pb-16">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-cream-200 pb-6">
+    <div className="space-y-6">
+      {/* Header & Filter Pills */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <span className="eyebrow">COMMUNICATION HUB</span>
-          <h1 className="font-serif text-3xl font-bold text-charcoal-900">
-            Customer Inquiries Inbox
+          <span className="eyebrow block mb-1.5">Patron Support</span>
+          <h1 className="editorial-serif text-3xl sm:text-4xl text-[#111827] tracking-[-0.02em] leading-none">
+            Customer Queries
           </h1>
-          <p className="text-xs text-charcoal-500 mt-1">
-            Answer questions from collectors prior to placing custom commission orders.
+          <p className="text-[14px] text-[#6e6e73] mt-1.5">
+            Respond directly to commission questions and general studio inquiries.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          {['all', 'pending', 'resolved'].map((st) => (
-            <button
-              key={st}
-              onClick={() => setStatusFilter(st)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold capitalize transition-all ${
-                statusFilter === st
-                  ? 'bg-terracotta-500 text-white'
-                  : 'bg-white text-charcoal-700 border border-cream-200 hover:bg-cream-100'
-              }`}
-            >
-              {st}
-            </button>
-          ))}
+        <div className="inline-flex items-center p-1.5 rounded-full bg-white border border-[#eae9ee] shadow-sm self-start md:self-auto">
+          {FILTER_TABS.map((tab) => {
+            const active = filterStatus === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => {
+                  setPage(1);
+                  setFilterStatus(tab.key);
+                }}
+                className={`px-4 py-1.5 rounded-full text-[13px] font-semibold transition-all ${
+                  active
+                    ? 'bg-[#ff0457] text-white shadow-[0_4px_12px_rgba(255,4,87,0.28)]'
+                    : 'text-[#6e6e73] hover:text-[#111827]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className="bg-white rounded-3xl border border-cream-200 shadow-card overflow-hidden">
-        {loading ? (
-          <div className="p-8 space-y-3">
-            <Skeleton count={4} className="h-16" />
-          </div>
-        ) : queries.length === 0 ? (
-          <div className="p-12 text-center">
-            <EmptyState
-              icon={MessageSquare}
-              title="No queries found"
-              description="Your inquiry inbox is clear."
-            />
-          </div>
-        ) : (
-          <div className="divide-y divide-cream-100">
-            {queries.map((q) => (
-              <div key={q._id} className="p-6 hover:bg-cream-50/50 transition-colors space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="font-serif font-bold text-base text-charcoal-900">
+      {/* Queries List */}
+      {loading ? (
+        <div className="space-y-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-44 rounded-[24px]" />
+          ))}
+        </div>
+      ) : queries.length === 0 ? (
+        <EmptyState
+          icon={MessageSquare}
+          title="No Customer Inquiries"
+          description={
+            filterStatus === 'pending'
+              ? 'All incoming inquiries have been answered.'
+              : 'Questions submitted via your Contact page will appear here.'
+          }
+        />
+      ) : (
+        <div className="space-y-4">
+          {queries.map((q) => (
+            <div
+              key={q._id}
+              className="bg-white rounded-[24px] border border-[#eae9ee] p-5 sm:p-6 shadow-[0_8px_24px_rgba(0,0,0,0.025)] space-y-4"
+            >
+              {/* Top Meta */}
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-[17px] font-bold text-[#111827]">
                       {q.subject}
+                    </h3>
+                    {q.status === 'resolved' ? (
+                      <Badge variant="sage" size="sm" dot>
+                        Resolved
+                      </Badge>
+                    ) : (
+                      <Badge variant="amber" size="sm" dot>
+                        Pending Reply
+                      </Badge>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-[#6e6e73]">
+                    <span className="font-semibold text-[#111827]">{q.name}</span>
+                    <span className="flex items-center gap-1">
+                      <Mail className="w-3.5 h-3.5" />
+                      {q.email}
                     </span>
-                    <Badge variant={q.status === 'resolved' ? 'sage' : 'amber'}>
-                      {q.status}
-                    </Badge>
+                    <span className="flex items-center gap-1">
+                      <Clock className="w-3.5 h-3.5" />
+                      {formatDate(q.createdAt, true)}
+                    </span>
                   </div>
-                  <span className="text-xs text-charcoal-400">
-                    {formatDate(q.createdAt, true)}
-                  </span>
                 </div>
 
-                <div className="text-xs text-charcoal-600 bg-cream-100/50 p-4 rounded-2xl whitespace-pre-line leading-relaxed">
-                  <div className="text-[11px] font-bold text-charcoal-800 mb-1">
-                    From: {q.name} ({q.email})
-                  </div>
-                  {q.message}
-                </div>
-
-                {q.replies && q.replies.length > 0 && (
-                  <div className="pl-4 border-l-2 border-terracotta-300 space-y-1">
-                    <p className="text-[11px] font-bold uppercase text-terracotta-600">
-                      Your Replies ({q.replies.length}):
-                    </p>
-                    {q.replies.map((r, i) => (
-                      <p key={i} className="text-xs text-charcoal-700 italic">
-                        "{r.message}" — <span className="text-charcoal-400">{formatDate(r.sentAt)}</span>
-                      </p>
-                    ))}
-                  </div>
-                )}
-
-                <div className="flex items-center justify-end gap-2 pt-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleToggleStatus(q)}
-                  >
-                    Mark {q.status === 'pending' ? 'Resolved' : 'Pending'}
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    icon={Send}
-                    onClick={() => openReplyModal(q)}
-                  >
-                    Reply
-                  </Button>
-                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  icon={q.status === 'resolved' ? RotateCcw : CheckCircle2}
+                  loading={updatingId === q._id}
+                  onClick={() => handleToggleStatus(q)}
+                >
+                  {q.status === 'resolved' ? 'Reopen' : 'Mark Resolved'}
+                </Button>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
 
-      {/* Reply Modal */}
-      <Modal
-        isOpen={replyModalOpen}
-        onClose={() => setReplyModalOpen(false)}
-        title="Reply to Customer Inquiry"
-        subtitle={`Replying to "${selectedQuery?.subject}" from ${selectedQuery?.name}`}
-      >
-        <form onSubmit={handleSendReply} className="space-y-4">
-          <div className="p-3 bg-cream-100 rounded-2xl text-xs text-charcoal-700">
-            <strong>Customer Question:</strong>
-            <p className="mt-1 italic whitespace-pre-line">{selectedQuery?.message}</p>
-          </div>
+              {/* Message */}
+              <div className="bg-[#f8f7fb] rounded-[18px] p-4 border border-[#eae9ee] text-[14px] text-[#111827] leading-relaxed whitespace-pre-line">
+                {q.message}
+              </div>
 
-          <div>
-            <label className="block text-xs font-semibold uppercase text-charcoal-700 mb-1">
-              Your Reply Message
-            </label>
-            <textarea
-              rows={4}
-              required
-              value={replyText}
-              onChange={(e) => setReplyText(e.target.value)}
-              placeholder="Type your response to the customer..."
-              className="w-full p-3 rounded-2xl bg-white border border-cream-300 text-xs text-charcoal-900"
-            />
-          </div>
+              {/* Existing Replies Thread */}
+              {q.replies && q.replies.length > 0 && (
+                <div className="space-y-2.5 pl-4 border-l-2 border-[#ffc2d7]">
+                  {q.replies.map((rep, idx) => (
+                    <div
+                      key={rep._id || idx}
+                      className="bg-[#ffe5ee]/55 rounded-[16px] p-3.5 text-[13px] text-[#111827]"
+                    >
+                      <div className="flex items-center justify-between text-[11px] font-bold text-[#ff0155] mb-1">
+                        <span>Artist Response</span>
+                        <span className="text-[#8e8e93] font-medium">
+                          {formatDate(rep.sentAt, true)}
+                        </span>
+                      </div>
+                      <p className="leading-relaxed whitespace-pre-line">{rep.message}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
 
-          <div className="flex justify-end gap-3 pt-3 border-t border-cream-100">
-            <Button variant="secondary" onClick={() => setReplyModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" loading={submittingReply} icon={Send}>
-              Dispatch Reply
-            </Button>
-          </div>
-        </form>
-      </Modal>
+              {/* Quick Reply Form */}
+              <form
+                onSubmit={(e) => handleSendReply(e, q._id)}
+                className="flex flex-col sm:flex-row gap-2.5 pt-1"
+              >
+                <input
+                  type="text"
+                  placeholder="Write an official studio reply..."
+                  value={replyDrafts[q._id] || ''}
+                  onChange={(e) =>
+                    setReplyDrafts((prev) => ({ ...prev, [q._id]: e.target.value }))
+                  }
+                  className="flex-1 h-11 bg-[#f2f1f6] rounded-full px-4 text-[13px] text-[#111827] placeholder-[#8e8e93] border border-transparent focus:border-[#ff0457] focus:bg-white focus:outline-none transition-all"
+                />
+                <Button
+                  type="submit"
+                  variant="pink"
+                  size="md"
+                  icon={Send}
+                  loading={replyingId === q._id}
+                >
+                  Send Reply
+                </Button>
+              </form>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Pagination
+        currentPage={page}
+        totalPages={totalPages}
+        onPageChange={setPage}
+      />
     </div>
   );
 };

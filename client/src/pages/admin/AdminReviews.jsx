@@ -1,33 +1,61 @@
-import React, { useEffect, useState } from 'react';
-import { Star, CheckCircle2, XCircle, Trash2, Home } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import {
+  Star,
+  Check,
+  EyeOff,
+  Sparkles,
+  Trash2,
+  Quote,
+} from 'lucide-react';
+import toast from 'react-hot-toast';
+import api from '../../services/api';
 import { useSettings } from '../../context/SettingsContext';
 import { formatDate } from '../../utils/formatters';
+import ConfirmDialog from '../../components/common/ConfirmDialog';
 import Button from '../../components/common/Button';
 import Badge from '../../components/common/Badge';
-import ConfirmDialog from '../../components/common/ConfirmDialog';
 import Skeleton from '../../components/common/Skeleton';
 import EmptyState from '../../components/common/EmptyState';
-import api from '../../services/api';
-import toast from 'react-hot-toast';
+import Pagination from '../../components/common/Pagination';
+
+const REVIEW_FILTERS = [
+  { key: 'all', label: 'All Reviews' },
+  { key: 'pending', label: 'Pending Approval' },
+  { key: 'approved', label: 'Approved' },
+];
 
 export const AdminReviews = () => {
   const { setPageTitle } = useSettings();
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState('all'); // 'all', 'pending', 'approved'
-  const [deletingId, setDeletingId] = useState(null);
+  const [filterStatus, setFilterStatus] = useState('all');
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+
+  const [updatingId, setUpdatingId] = useState(null);
+  const [deletingReview, setDeletingReview] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    setPageTitle('Moderate Customer Reviews');
+    setPageTitle('Moderate Reviews | Admin');
+  }, [setPageTitle]);
+
+  useEffect(() => {
     fetchReviews();
-  }, [filter, setPageTitle]);
+  }, [filterStatus, page]);
 
   const fetchReviews = async () => {
     setLoading(true);
     try {
-      const params = filter !== 'all' ? { status: filter } : {};
-      const res = await api.get('/reviews', { params });
-      if (res.data?.success) setReviews(res.data.data);
+      const res = await api.get('/reviews', {
+        params: {
+          status: filterStatus,
+          page,
+          limit: 15,
+        },
+      });
+      setReviews(res.data?.data || []);
+      setTotalPages(res.data?.meta?.pages || 1);
     } catch (err) {
       toast.error('Failed to load reviews');
     } finally {
@@ -35,174 +63,241 @@ export const AdminReviews = () => {
     }
   };
 
-  const handleToggleApprove = async (rev) => {
+  const handleUpdateReview = async (review, patch, successMsg) => {
+    setUpdatingId(review._id);
     try {
-      const res = await api.put(`/reviews/${rev._id}`, {
-        isApproved: !rev.isApproved
-      });
-      if (res.data?.success) {
-        toast.success(rev.isApproved ? 'Review unapproved' : 'Review approved for public display');
-        fetchReviews();
-      }
+      const res = await api.put(`/reviews/${review._id}`, patch);
+      toast.success(successMsg);
+      setReviews((prev) =>
+        prev.map((r) =>
+          r._id === review._id
+            ? { ...r, ...res.data.data, customer: r.customer, artwork: r.artwork }
+            : r
+        )
+      );
     } catch (err) {
-      toast.error('Failed to update review approval');
+      toast.error(err.response?.data?.message || 'Failed to update review');
+    } finally {
+      setUpdatingId(null);
     }
   };
 
-  const handleToggleHome = async (rev) => {
+  const handleDeleteConfirm = async () => {
+    if (!deletingReview) return;
+    setDeleting(true);
     try {
-      const res = await api.put(`/reviews/${rev._id}`, {
-        showOnHome: !rev.showOnHome
-      });
-      if (res.data?.success) {
-        toast.success(rev.showOnHome ? 'Removed from homepage' : 'Pinned to homepage testimonials');
-        fetchReviews();
-      }
-    } catch (err) {
-      toast.error('Failed to toggle homepage display');
-    }
-  };
-
-  const handleDeleteReview = async () => {
-    if (!deletingId) return;
-    try {
-      await api.delete(`/reviews/${deletingId}`);
+      await api.delete(`/reviews/${deletingReview._id}`);
       toast.success('Review deleted');
-      setDeletingId(null);
+      setDeletingReview(null);
       fetchReviews();
     } catch (err) {
-      toast.error('Failed to delete review');
+      toast.error(err.response?.data?.message || 'Failed to delete review');
+    } finally {
+      setDeleting(false);
     }
   };
 
   return (
-    <div className="space-y-8 pb-16">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-cream-200 pb-6">
+    <div className="space-y-6">
+      {/* Header & Filter Pills */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
-          <span className="eyebrow">REPUTATION & REVIEWS</span>
-          <h1 className="font-serif text-3xl font-bold text-charcoal-900">
-            Customer Commission Reviews
+          <span className="eyebrow block mb-1.5">Patron Testimonials</span>
+          <h1 className="editorial-serif text-3xl sm:text-4xl text-[#111827] tracking-[-0.02em] leading-none">
+            Reviews Moderation
           </h1>
-          <p className="text-xs text-charcoal-500 mt-1">
-            Approve verified client feedback and choose testimonials for the homepage carousel.
+          <p className="text-[14px] text-[#6e6e73] mt-1.5">
+            Approve verified buyer reviews and curate homepage showcase quotes.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          {['all', 'pending', 'approved'].map((f) => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold capitalize transition-all ${
-                filter === f
-                  ? 'bg-terracotta-500 text-white'
-                  : 'bg-white text-charcoal-700 border border-cream-200 hover:bg-cream-100'
-              }`}
-            >
-              {f}
-            </button>
-          ))}
+        <div className="inline-flex items-center p-1.5 rounded-full bg-white border border-[#eae9ee] shadow-sm self-start md:self-auto">
+          {REVIEW_FILTERS.map((tab) => {
+            const active = filterStatus === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => {
+                  setPage(1);
+                  setFilterStatus(tab.key);
+                }}
+                className={`px-4 py-1.5 rounded-full text-[13px] font-semibold transition-all ${
+                  active
+                    ? 'bg-[#ff0457] text-white shadow-[0_4px_12px_rgba(255,4,87,0.28)]'
+                    : 'text-[#6e6e73] hover:text-[#111827]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      <div className="bg-white rounded-3xl border border-cream-200 shadow-card overflow-hidden">
-        {loading ? (
-          <div className="p-8 space-y-3">
-            <Skeleton count={4} className="h-16" />
-          </div>
-        ) : reviews.length === 0 ? (
-          <div className="p-12 text-center">
-            <EmptyState
-              icon={Star}
-              title="No reviews found"
-              description="No customer reviews submitted under this filter."
-            />
-          </div>
-        ) : (
-          <div className="divide-y divide-cream-100">
-            {reviews.map((rev) => (
-              <div key={rev._id} className="p-6 hover:bg-cream-50/50 transition-colors space-y-3">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex items-center gap-3">
-                    <span className="font-serif font-bold text-sm text-charcoal-900">
-                      {rev.customer?.name || 'Customer'}
+      {/* Reviews List */}
+      {loading ? (
+        <div className="space-y-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-40 rounded-[24px]" />
+          ))}
+        </div>
+      ) : reviews.length === 0 ? (
+        <EmptyState
+          icon={Quote}
+          title="No Reviews Found"
+          description={
+            filterStatus === 'pending'
+              ? 'Zero reviews waiting for moderation.'
+              : 'Delivered commission testimonials submitted by patrons will appear here.'
+          }
+        />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {reviews.map((rev) => (
+            <div
+              key={rev._id}
+              className="bg-white rounded-[24px] border border-[#eae9ee] p-5 sm:p-6 shadow-[0_8px_24px_rgba(0,0,0,0.025)] flex flex-col justify-between gap-4"
+            >
+              <div className="space-y-3.5">
+                {/* Stars & Status */}
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Star
+                        key={i}
+                        className={`w-4 h-4 ${
+                          i < rev.rating
+                            ? 'fill-[#ff0457] text-[#ff0457]'
+                            : 'text-[#d4d3dc]'
+                        }`}
+                      />
+                    ))}
+                    <span className="ml-2 text-[12px] font-bold text-[#111827]">
+                      {rev.rating}.0
                     </span>
-                    <div className="flex items-center gap-1 text-amber-500">
-                      {Array.from({ length: 5 }).map((_, i) => (
-                        <Star
-                          key={i}
-                          className={`w-3.5 h-3.5 ${
-                            i < rev.rating
-                              ? 'fill-amber-400 text-amber-400'
-                              : 'text-cream-300'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                    {rev.artwork && (
-                      <span className="text-xs text-charcoal-500">
-                        ({rev.artwork.title})
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {rev.isApproved ? (
+                      <Badge variant="sage" size="sm" dot>
+                        Approved
+                      </Badge>
+                    ) : (
+                      <Badge variant="amber" size="sm" dot>
+                        Pending
+                      </Badge>
+                    )}
+                    {rev.showOnHome && (
+                      <Badge variant="pink" size="sm">
+                        <Sparkles className="w-3 h-3" /> Homepage
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+
+                {/* Comment & optional photo */}
+                <div className="flex gap-4 items-start">
+                  {rev.photo?.url && (
+                    <img
+                      src={rev.photo.url}
+                      alt="Patron upload"
+                      className="w-16 h-16 rounded-[14px] object-cover border border-[#eae9ee] shrink-0"
+                    />
+                  )}
+                  <p className="text-[14px] text-[#111827] leading-relaxed">
+                    &ldquo;{rev.comment}&rdquo;
+                  </p>
+                </div>
+
+                {/* Author & Artwork context */}
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#6e6e73]">
+                  <div>
+                    <span className="font-bold text-[#111827]">
+                      {rev.customer?.name || 'Patron'}
+                    </span>
+                    {rev.customer?.email && (
+                      <span className="ml-1.5 text-[#8e8e93]">
+                        ({rev.customer.email})
                       </span>
                     )}
                   </div>
-
-                  <div className="flex items-center gap-2">
-                    <Badge variant={rev.isApproved ? 'sage' : 'amber'}>
-                      {rev.isApproved ? 'Approved' : 'Pending Approval'}
-                    </Badge>
-                    {rev.showOnHome && (
-                      <Badge variant="terracotta">On Homepage</Badge>
-                    )}
-                    <span className="text-xs text-charcoal-400">
-                      {formatDate(rev.createdAt)}
-                    </span>
-                  </div>
+                  <span>{formatDate(rev.createdAt)}</span>
                 </div>
 
-                <p className="text-xs sm:text-sm text-charcoal-700 italic bg-cream-100/50 p-3.5 rounded-2xl leading-relaxed">
-                  "{rev.comment}"
-                </p>
+                {rev.artwork?.title && (
+                  <div className="inline-block px-3 py-1 rounded-full bg-[#f8f7fb] border border-[#eae9ee] text-[11px] font-semibold text-[#111827]">
+                    Artwork: {rev.artwork.title}
+                  </div>
+                )}
+              </div>
 
-                <div className="flex items-center justify-end gap-2 pt-2">
+              {/* Action Controls */}
+              <div className="pt-3.5 border-t border-[#f2f1f6] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
-                    variant={rev.isApproved ? 'secondary' : 'primary'}
+                    variant={rev.isApproved ? 'outline' : 'pink'}
                     size="sm"
-                    onClick={() => handleToggleApprove(rev)}
+                    icon={rev.isApproved ? EyeOff : Check}
+                    loading={updatingId === rev._id}
+                    onClick={() =>
+                      handleUpdateReview(
+                        rev,
+                        { isApproved: !rev.isApproved },
+                        rev.isApproved ? 'Review hidden from public' : 'Review approved'
+                      )
+                    }
                   >
-                    {rev.isApproved ? 'Unapprove' : 'Approve Review'}
+                    {rev.isApproved ? 'Unpublish' : 'Approve'}
                   </Button>
 
-                  {rev.isApproved && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      icon={Home}
-                      onClick={() => handleToggleHome(rev)}
-                    >
-                      {rev.showOnHome ? 'Remove from Home' : 'Feature on Home'}
-                    </Button>
-                  )}
-
-                  <button
-                    onClick={() => setDeletingId(rev._id)}
-                    className="p-2 text-charcoal-400 hover:text-rose-600 rounded-lg"
-                    title="Delete review"
+                  <Button
+                    variant={rev.showOnHome ? 'secondary' : 'outline'}
+                    size="sm"
+                    icon={Sparkles}
+                    loading={updatingId === rev._id}
+                    onClick={() =>
+                      handleUpdateReview(
+                        rev,
+                        { showOnHome: !rev.showOnHome },
+                        rev.showOnHome
+                          ? 'Removed from homepage showcase'
+                          : 'Featured on homepage'
+                      )
+                    }
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                    {rev.showOnHome ? 'On Home' : 'Feature on Home'}
+                  </Button>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setDeletingReview(rev)}
+                  className="w-8 h-8 rounded-full bg-[#fff1f2] text-[#e11d48] hover:bg-[#e11d48] hover:text-white flex items-center justify-center transition-colors"
+                  title="Delete review"
+                >
+                  <Trash2 className="w-4 h-4" />
+                </button>
               </div>
-            ))}
-          </div>
-        )}
-      </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Pagination
+        currentPage={page}
+        totalPages={totalPages}
+        onPageChange={setPage}
+      />
 
       <ConfirmDialog
-        isOpen={!!deletingId}
-        onClose={() => setDeletingId(null)}
-        onConfirm={handleDeleteReview}
+        isOpen={Boolean(deletingReview)}
+        onClose={() => !deleting && setDeletingReview(null)}
+        onConfirm={handleDeleteConfirm}
         title="Delete Review?"
-        message="This review will be permanently deleted from the database."
+        message="This customer review will be permanently removed."
+        confirmText="Delete Review"
+        loading={deleting}
       />
     </div>
   );
