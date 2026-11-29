@@ -5,7 +5,7 @@ const SettingsContext = createContext(null);
 
 export const SettingsProvider = ({ children }) => {
   const [settings, setSettings] = useState({
-    siteName: "Chulbul's Art",
+    siteName: "chulbul's art",
     heroTitle: 'Handmade, Personalized Art Made Exclusively For You',
     heroSubtitle: 'Every brushstroke tells your story. Send us your reference photo, receive a custom quote, and watch your memories turn into timeless original art.',
     heroCtaText: 'Order Your Custom Art',
@@ -52,7 +52,7 @@ export const SettingsProvider = ({ children }) => {
    * Dynamically set page title in format: "<Page name> | <siteName>"
    */
   const setPageTitle = (pageName) => {
-    const siteTitle = settings?.siteName || "Chulbul's Art";
+    const siteTitle = settings?.siteName || "chulbul's art";
     if (!pageName) {
       document.title = `${siteTitle} | Custom Art Commission & Showcase`;
     } else {
@@ -72,7 +72,7 @@ export const SettingsProvider = ({ children }) => {
         loading,
         setPageTitle,
         refreshSettings,
-        siteName: settings?.siteName || "Chulbul's Art"
+        siteName: settings?.siteName || "chulbul's art"
       }}
     >
       {children}
