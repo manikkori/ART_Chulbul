@@ -6,7 +6,7 @@ import React, { useId } from 'react';
  * with thick outline stroke, 3D offset extrusion, and optional hover prism shimmer.
  */
 export const ScribbleWordmark = ({
-  text = "chulbul's ART",
+  text = "chulbul's art",
   subtitle,
   variant = 'white', // 'white' | 'pink' | 'dark'
   size = 'md', // 'xs' | 'sm' | 'md' | 'lg' | 'hero' | 'footer'
@@ -56,7 +56,7 @@ export const ScribbleWordmark = ({
   const mainWord = hasArtSuffix ? text.trim().replace(/\s+art$/i, '') : text;
   const suffixWord = hasArtSuffix ? text.trim().slice(mainWord.length).trim() : null;
 
-  const renderTextRuns = (isPrism = false, isExtrude = false) => (
+  const renderTextRuns = () => (
     <>
       <tspan
         style={{
@@ -70,14 +70,13 @@ export const ScribbleWordmark = ({
       </tspan>
       {suffixWord && (
         <tspan
-          dx="8"
-          dy="-2"
-          fill={isPrism ? undefined : isExtrude ? colors.extrude : isCleanPink ? '#ff0449' : '#ff0457'}
+          dx="7"
+          dy="-1"
           style={{
-            fontFamily: "'Outfit', 'Inter', sans-serif",
-            fontWeight: 900,
-            fontSize: '26px',
-            letterSpacing: '0.06em',
+            fontFamily: "'Caveat', 'Outfit', cursive, sans-serif",
+            fontWeight: 700,
+            fontSize: '36px',
+            letterSpacing: '0em',
           }}
         >
           {suffixWord}
@@ -120,7 +119,7 @@ export const ScribbleWordmark = ({
             strokeLinecap="round"
             transform="translate(2.5, 4)"
           >
-            {renderTextRuns(false, true)}
+            {renderTextRuns()}
           </text>
         )}
 
@@ -136,7 +135,7 @@ export const ScribbleWordmark = ({
           strokeLinecap="round"
           style={{ paintOrder: 'stroke fill' }}
         >
-          {renderTextRuns(false, false)}
+          {renderTextRuns()}
         </text>
 
         {/* Hover Holographic Glint Layer */}
@@ -148,7 +147,7 @@ export const ScribbleWordmark = ({
             fill={`url(#wm-prism-${uid})`}
             className="opacity-0 transition-opacity duration-300 group-hover/wm:opacity-80 pointer-events-none"
           >
-            {renderTextRuns(true, false)}
+            {renderTextRuns()}
           </text>
         )}
 

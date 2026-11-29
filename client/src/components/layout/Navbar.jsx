@@ -74,7 +74,7 @@ export const Navbar = () => {
   const notifRef = useRef(null);
   const accountRef = useRef(null);
 
-  const wordmarkText = "chulbul's ART";
+  const wordmarkText = "chulbul's art";
   const isHomeRoute = location.pathname === '/';
 
   // Track scroll depth & Home Phase 0 -> top-left dock handoff

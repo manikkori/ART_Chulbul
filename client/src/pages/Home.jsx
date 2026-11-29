@@ -139,7 +139,7 @@ export const Home = () => {
   const [ripples, setRipples] = useState([]);
   const { wishlistedIds, toggleWishlist } = useWishlist();
 
-  const wordmarkShort = "chulbul's ART";
+  const wordmarkShort = "chulbul's art";
 
   // Desktop scrollytelling refs
   const desktopSectionRef = useRef(null);

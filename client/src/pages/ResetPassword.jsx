@@ -11,7 +11,7 @@ export const ResetPassword = () => {
   const { token } = useParams();
   const navigate = useNavigate();
   const { setPageTitle, siteName } = useSettings();
-  const wordmarkShort = "chulbul's ART";
+  const wordmarkShort = "chulbul's art";
 
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
